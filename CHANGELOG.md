@@ -1,9 +1,12 @@
 # Changelog
 
-## v0.9.7 (2026-12-21)
+## v0.9.7 (2026-12-27)
 
 **Features**
 
+- **ToWorld** Check service status and verify your exit address in Connection Health. Manage updates in About, install an HTTPS certificate profile on iOS and choose whether to remember your password at sign-in. (e1c88db)
+- **iOS** Use Tailscale with the Concord tunnel on iPhone and iPad. (39a503c)
+- **ToWorld** Manage resources, core options and HTTPS interception in Advanced Settings. (b1fa7cf)
 - **profiles** Override scripts see the subscription as downloaded; untrusted inbounds are removed after them (16ffb0a)
 - **concord** Profile previews list keys in the order they are applied, with rules last (559cca2)
 - **theme** The theme page shows the current font and style next to the preview (98b200b)

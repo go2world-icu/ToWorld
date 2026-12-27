@@ -4,12 +4,27 @@
     {
       "version": "0.9.7",
       "tag": "v0.9.7",
-      "date": "2026-12-21",
+      "date": "2026-12-27",
       "prerelease": false,
       "groups": [
         {
           "type": "feat",
           "entries": [
+            {
+              "id": "e1c88db",
+              "scope": "ToWorld",
+              "text": "Check service status and verify your exit address in Connection Health. Manage updates in About, install an HTTPS certificate profile on iOS and choose whether to remember your password at sign-in."
+            },
+            {
+              "id": "39a503c",
+              "scope": "iOS",
+              "text": "Use Tailscale with the Concord tunnel on iPhone and iPad."
+            },
+            {
+              "id": "b1fa7cf",
+              "scope": "ToWorld",
+              "text": "Manage resources, core options and HTTPS interception in Advanced Settings."
+            },
             {
               "id": "16ffb0a",
               "scope": "profiles",
