@@ -1,7 +1,7 @@
 globalThis.FlClashSite = (() => {
   'use strict';
 
-  const REPO = 'https://github.com/concord-net/FlClash';
+  const REPO = 'https://github.com/go2world-icu/ToWorld';
   const FIRST_PAGE = 3;
   // Entries a group shows before the release is opened.
   const GROUP_LIMIT = 5;

@@ -52,6 +52,9 @@ Read these only when the task touches their area:
 - Port upstream features entirely in `lib/xboard/` and `test/xboard/`. Consume public upstream APIs and widgets
   without editing upstream code. Build any modified component inside `lib/xboard/`, keeping upstream widgets
   and Prism UI unchanged. Follow [.agents/merge-upstream.md](.agents/merge-upstream.md) for ports and merges.
+- Keep upstream `arb/`, `lib/l10n/` and `l10n.yaml` identical to the merged upstream revision. Put fork translations
+  in `lib/xboard/l10n/`. Even changing a translation reference counts as a UI change. Implement that component in
+  `lib/xboard/` and run `test/lint/upstream_l10n_test.dart`.
 - Keep other fork behavior in new files or packages, including `concord/bins/ios-host/` for iOS. Limit shared
   edits to necessary anchors and preserve ToWorld branding through the fork generator and guards.
 - Commits follow Conventional Commits, carry no `Co-authored-by` trailer for a coding agent, and land follow-ups as

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/mitm_trust.dart';
 import 'package:fl_clash/core/ios_lifecycle.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/list_editor_page.dart';
@@ -10,8 +11,6 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/views/about.dart';
-import 'package:fl_clash/views/backup_and_restore.dart';
 import 'package:fl_clash/views/config/filters.dart';
 import 'package:fl_clash/views/config/icon_sets.dart';
 import 'package:fl_clash/views/config/mitm.dart';
@@ -19,24 +18,21 @@ import 'package:fl_clash/views/config/mitm_modules.dart';
 import 'package:fl_clash/views/config/providers.dart';
 import 'package:fl_clash/views/config/scripts.dart';
 import 'package:fl_clash/views/config/tailscale.dart';
-import 'package:fl_clash/views/connection/requests.dart';
-import 'package:fl_clash/views/developer.dart';
-import 'package:fl_clash/views/disclaimer.dart';
 import 'package:fl_clash/views/hotkey.dart';
-import 'package:fl_clash/views/logs.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/profiles/custom/custom_proxies.dart';
 import 'package:fl_clash/views/resources.dart';
 import 'package:fl_clash/views/theme.dart';
-import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_adblock_settings.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_dns_settings.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_general_settings.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_network_settings.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_settings.dart';
 import 'package:fl_clash/views/config/mitm_certificate.dart';
+import 'package:fl_clash/xboard/features/ios_shell/ios_mitm_certificate.dart';
 import 'package:fl_clash/xboard/ios_member_direct_dns.dart';
 import 'package:fl_clash/xboard/l10n/xboard_strings.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,16 +55,47 @@ class _TestMitmCa extends MitmCa {
   Future<MitmCertificate?> build() async => certificate;
 }
 
+class _PromptingMitmTrustStore implements MitmTrustStore {
+  _PromptingMitmTrustStore(this.trust);
+
+  MitmTrust trust;
+  var checks = 0;
+  var installs = 0;
+
+  @override
+  Future<MitmTrustCheck> check(
+    MitmCertificate ca,
+    Future<String> Function() issueLeaf,
+  ) async {
+    checks++;
+    return MitmTrustCheck(trust);
+  }
+
+  @override
+  Future<MitmInstallOutcome> install(MitmCertificate ca) async {
+    installs++;
+    return MitmInstallOutcome.prompted;
+  }
+
+  @override
+  Future<MitmRemoveOutcome> remove(MitmCertificate ca) async =>
+      MitmRemoveOutcome.userStore;
+}
+
 Future<ProviderContainer> _open(
   WidgetTester tester, {
   bool ios = true,
   bool android = false,
   bool resources = false,
+  bool settings = false,
   MitmCertificate? certificate,
+  MitmTrustStore? trustStore,
 }) async {
   await pumpXboard(
     tester,
-    resources
+    settings
+        ? MemberSettings(isAndroid: android)
+        : resources
         ? const MemberProfileResources()
         : IosMemberAdvancedSettings(isAndroid: android),
     overrides: [
@@ -79,14 +106,18 @@ Future<ProviderContainer> _open(
       iconSetsProvider.overrideWith(TestIconSets.new),
       clashProvidersProvider.overrideWith(TestClashProviders.new),
       mitmCaProvider.overrideWith(() => _TestMitmCa(certificate)),
-      mitmTrustStoreProvider.overrideWithValue(null),
+      mitmTrustStoreProvider.overrideWithValue(trustStore),
       tailnetDefaultHostnameProvider.overrideWith((_) async => 'mac-test'),
     ],
   );
   return ProviderScope.containerOf(
     tester.element(
       find.byType(
-        resources ? MemberProfileResources : IosMemberAdvancedSettings,
+        settings
+            ? MemberSettings
+            : resources
+            ? MemberProfileResources
+            : IosMemberAdvancedSettings,
       ),
     ),
   );
@@ -109,6 +140,20 @@ Future<void> _tap(
 
 Future<void> _back(WidgetTester tester) async {
   globalState.navigatorKey.currentState!.pop();
+  await tester.pumpAndSettle();
+}
+
+Future<void> _backgroundAndResume(WidgetTester tester) async {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -173,12 +218,9 @@ void main() {
     expect(find.text(l.network), findsOneWidget);
   });
 
-  testWidgets('macOS core links expose every core tool and override', (
-    tester,
-  ) async {
-    final container = await _open(tester, ios: false);
+  testWidgets('macOS general settings expose core overrides', (tester) async {
+    final container = await _open(tester, ios: false, settings: true);
     final l = currentAppLocalizations;
-    final strings = xboardL10n;
     await _tap(tester, l.general);
     expect(find.byType(IosMemberCoreSettings), findsOneWidget);
     for (final label in [l.core, 'Hosts', l.appendSystemDns]) {
@@ -217,6 +259,14 @@ void main() {
     await _back(tester);
 
     await _back(tester);
+  });
+
+  testWidgets('macOS advanced settings expose network, DNS and Tailscale', (
+    tester,
+  ) async {
+    final container = await _open(tester, ios: false);
+    final l = currentAppLocalizations;
+    final strings = xboardL10n;
     await _tap(tester, l.network);
     expect(find.byType(IosMemberNetworkSettings), findsOneWidget);
     for (final label in [
@@ -334,22 +384,22 @@ void main() {
     final l = currentAppLocalizations;
     expect(find.text('Connect VPN first'), findsOneWidget);
     expect(find.byType(MitmEnableItem), findsNothing);
-    expect(find.byType(MitmCertificateItem), findsNothing);
+    expect(find.byType(IosMitmCertificateItem), findsNothing);
     expect(find.text(l.options), findsOneWidget);
     container.read(iosTunnelStatusProvider.notifier).update('connected');
     await tester.pumpAndSettle();
-    expect(find.byType(MitmCertificateItem), findsNothing);
+    expect(find.byType(IosMitmCertificateItem), findsNothing);
     expect(find.text(l.options), findsOneWidget);
     container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     await tester.pumpAndSettle();
     expect(find.byType(MitmEnableItem), findsOneWidget);
-    expect(find.byType(MitmCertificateItem), findsOneWidget);
+    expect(find.byType(IosMitmCertificateItem), findsOneWidget);
     for (final label in [l.options, l.mitmModules, l.hostname]) {
       expect(find.text(label), findsOneWidget);
     }
     container.read(iosTunnelStatusProvider.notifier).update('disconnected');
     await tester.pumpAndSettle();
-    expect(find.byType(MitmCertificateItem), findsNothing);
+    expect(find.byType(IosMitmCertificateItem), findsNothing);
     expect(find.text(l.options), findsOneWidget);
   });
 
@@ -380,6 +430,84 @@ void main() {
     expect(find.text(l.removeCertificate), findsNothing);
     await _back(tester);
   });
+
+  testWidgets(
+    'iOS certificate profile asks for consent and checks trust on resume',
+    (tester) async {
+      const channel = MethodChannel('com.follow.clash/app');
+      const events = MethodChannel('com.follow.clash/ios_certificate');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final settingsTargets = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'openCertificateSettings') {
+          settingsTargets.add(call.arguments as String);
+          return true;
+        }
+        return false;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final certificate = MitmCertificate(
+        pem: 'test',
+        fingerprint: 'AB:CD',
+        subject: 'ToWorld CA TEST0001',
+        notBefore: DateTime.utc(2026),
+        notAfter: DateTime.utc(2036),
+      );
+      final store = _PromptingMitmTrustStore(MitmTrust.notInstalled);
+      final container = await _open(
+        tester,
+        certificate: certificate,
+        trustStore: store,
+      );
+      container.read(iosTunnelStatusProvider.notifier).update('connected');
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      await tester.pumpAndSettle();
+
+      final l = currentAppLocalizations;
+      await _tap(tester, l.certificate);
+      expect(find.text(certificate.subject), findsOneWidget);
+      expect(find.text(l.mitmTrustNotInstalled), findsOneWidget);
+      expect(find.text('1. Download profile'), findsOneWidget);
+      expect(find.text('2. Install in Settings'), findsOneWidget);
+      expect(find.textContaining('8 minutes'), findsOneWidget);
+      expect(find.text('3. Enable full trust'), findsOneWidget);
+
+      await _tap(tester, '1. Download profile');
+      expect(
+        find.textContaining('only the public root certificate'),
+        findsOneWidget,
+      );
+      await _tap(tester, l.cancel);
+      expect(store.installs, 0);
+
+      await _tap(tester, '1. Download profile');
+      await _tap(tester, l.confirm);
+      expect(store.installs, 1);
+      expect(tester.takeException(), isNull);
+
+      await _tap(tester, '2. Install in Settings');
+      expect(settingsTargets, ['profile']);
+      for (var i = 0; i < 2; i++) {
+        await messenger.handlePlatformMessage(
+          events.name,
+          events.codec.encodeMethodCall(
+            const MethodCall('settingsReturned', 'profile'),
+          ),
+          (_) {},
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(settingsTargets, ['profile', 'trust']);
+
+      store.trust = MitmTrust.ready;
+      await _backgroundAndResume(tester);
+      expect(find.text(l.mitmTrustReady), findsOneWidget);
+      expect(find.text('1. Download profile'), findsNothing);
+      expect(find.text('2. Install in Settings'), findsNothing);
+      expect(find.text('3. Enable full trust'), findsNothing);
+    },
+  );
 
   testWidgets('macOS MITM page opens modules, hostnames and options', (
     tester,

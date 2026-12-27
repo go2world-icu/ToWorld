@@ -7,6 +7,7 @@ import 'package:fl_clash/common/constant.dart';
 import 'package:drift/native.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/core/ios_lifecycle.dart';
+import 'package:fl_clash/core/service_probe.dart';
 import 'package:fl_clash/database/database.dart' as db;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -30,6 +31,7 @@ import 'package:fl_clash/xboard/features/ios_shell/ios_member_dns_settings.dart'
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_adblock_settings.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_route_mode.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_settings.dart';
+import 'package:fl_clash/xboard/features/ios_shell/member_about.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_member_network_settings.dart';
 import 'package:fl_clash/xboard/features/ios_shell/member_route_mode.dart';
 import 'package:fl_clash/xboard/features/ios_shell/ios_managed_connection.dart';
@@ -37,8 +39,10 @@ import 'package:fl_clash/xboard/features/ios_shell/ios_shell_page.dart';
 import 'package:fl_clash/xboard/features/ios_shell/member_connection.dart';
 import 'package:fl_clash/xboard/l10n/xboard_strings.dart';
 import 'package:fl_clash/xboard/features/notice/notice.dart';
+import 'package:fl_clash/xboard/features/shared/widgets/notice_banner.dart';
 import 'package:fl_clash/xboard/features/profile/models/import_models.dart';
 import 'package:fl_clash/xboard/features/profile/providers/profile_import_provider.dart';
+import 'package:fl_clash/xboard/icons/xboard_glyphs.dart';
 import 'package:fl_clash/xboard/services/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/material.dart' as material;
@@ -154,19 +158,21 @@ void main() {
 
   _networkCases();
   _accountCases();
-  testWidgets('health checks the trace endpoint and clears stale results', (
+  testWidgets('health accepts a fallback IP source and clears stale results', (
     tester,
   ) async {
     final core = _Core();
     var reachesExtension = false;
     when(
-      () => core.api.outboundIp('Hong Kong 01', const [
-        iosManagedProbeUrl,
-      ], timeout: outboundIpTimeoutDuration.inMilliseconds),
+      () => core.api.outboundIp(
+        'Hong Kong 01',
+        ipInfoSources.keys.toList(),
+        timeout: outboundIpTimeoutDuration.inMilliseconds,
+      ),
     ).thenAnswer(
       (_) async => const OutboundIp(
-        url: 'https://www.cloudflare.com/cdn-cgi/trace',
-        body: 'ip=203.0.113.24\nloc=HK\n',
+        url: 'https://api.country.is',
+        body: '{"ip":"203.0.113.24","country":"HK"}',
         delay: 42,
         chains: [],
         stamp: RouteStampDto(epoch: 0, version: 0),
@@ -255,37 +261,43 @@ void main() {
     await tester.tap(find.text('Connection health'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Check connection'), 250);
-    await tester.drag(find.byType(IosHealthTab), const Offset(0, -180));
-    await tester.pumpAndSettle();
+    expect(find.text('Ready to check'), findsNothing);
+    expect(find.textContaining('Cloudflare'), findsNothing);
     await tester.tap(find.text('Check connection'));
     await tester.pumpAndSettle();
     expect(find.text('VPN extension did not respond'), findsWidgets);
     verifyNever(
-      () => core.api.outboundIp('Hong Kong 01', const [
-        iosManagedProbeUrl,
-      ], timeout: outboundIpTimeoutDuration.inMilliseconds),
+      () => core.api.outboundIp(
+        'Hong Kong 01',
+        ipInfoSources.keys.toList(),
+        timeout: outboundIpTimeoutDuration.inMilliseconds,
+      ),
     );
     reachesExtension = true;
     await tester.scrollUntilVisible(find.text('Check again'), 100);
     await tester.tap(find.text('Check again'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Connection healthy'), -150);
-    expect(find.text('Connection healthy'), findsOneWidget);
+    expect(find.text('Passed'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('Check again')).dx,
+      greaterThan(tester.getCenter(find.text('Passed')).dx),
+    );
     expect(find.text('203.0.113.24'), findsOneWidget);
     expect(find.text('42 ms'), findsOneWidget);
     verify(
-      () => core.api.outboundIp('Hong Kong 01', const [
-        iosManagedProbeUrl,
-      ], timeout: outboundIpTimeoutDuration.inMilliseconds),
+      () => core.api.outboundIp(
+        'Hong Kong 01',
+        ipInfoSources.keys.toList(),
+        timeout: outboundIpTimeoutDuration.inMilliseconds,
+      ),
     ).called(1);
     container.read(iosTunnelStatusProvider.notifier).update('disconnected');
     await tester.pumpAndSettle();
     expect(find.text('203.0.113.24'), findsNothing);
-    final activity = find.text('Recent connection activity');
-    await tester.scrollUntilVisible(activity, 150);
-    await tester.tap(activity);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -1000));
     await tester.pumpAndSettle();
-    expect(find.text('VPN connected'), findsOneWidget);
+    expect(find.text('Recent connection activity'), findsNothing);
+    expect(find.text('View diagnostic report'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));
   });
@@ -404,49 +416,64 @@ void main() {
     container.read(iosTunnelStatusProvider.notifier).update('disconnected');
     await tester.tap(find.text('连接健康'));
     await tester.pumpAndSettle();
-    for (final text in [
-      '等待连接',
-      '账号与套餐',
-      '托管配置',
-      'VPN 隧道',
-      '扩展通信',
-      '内核启动',
-      '先连接 VPN',
-    ]) {
-      await tester.scrollUntilVisible(find.text(text), 80);
+    expect(find.text('服务状态'), findsOneWidget);
+    expect(find.text('先连接 VPN'), findsOneWidget);
+    for (final label in ['可以检测', '账号与套餐', '请求', '流量统计']) {
+      expect(find.text(label), findsNothing);
+    }
+    await tester.tap(find.byTooltip('连接检查'));
+    await tester.pumpAndSettle();
+    for (final text in ['账号与套餐', '托管配置', 'VPN 隧道', '扩展通信', '内核启动']) {
       expect(find.text(text), findsOneWidget);
     }
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('我的'));
     await tester.pumpAndSettle();
-    for (final text in ['我的账户', '官网续费', '邀请返佣', '连接诊断', '进阶配置', '关于 ToWorld']) {
+    for (final text in ['我的账户', '官网续费', '邀请返佣', '进阶配置', '设置', '关于']) {
       expect(find.text(text), findsOneWidget);
     }
-    await tester.ensureVisible(find.text('配置资源'));
+    for (final label in ['连接诊断', '隐私说明', '主题模式', '语言']) {
+      expect(find.text(label), findsNothing);
+    }
+    for (final (name, page) in [
+      ('设置', MemberSettings),
+      ('关于', MemberAboutPage),
+    ]) {
+      await tester.ensureVisible(find.text(name));
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(find.byType(page), findsOneWidget);
+      if (page == MemberAboutPage) {
+        for (final label in ['ToWorld', '自动检查更新', '更新渠道']) {
+          expect(find.text(label), findsOneWidget);
+        }
+        expect(find.text('其他贡献者'), findsNothing);
+        expect(find.text('更多'), findsNothing);
+      } else {
+        expect(find.text('语言'), findsOneWidget);
+        expect(find.text('恢复与备份'), findsNothing);
+      }
+      Navigator.of(tester.element(find.byType(page))).pop();
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('配置资源'), findsNothing);
+    await tester.ensureVisible(find.text('进阶配置'));
+    await tester.tap(find.text('进阶配置'));
+    await tester.pumpAndSettle();
+    expect(find.byType(IosMemberAdvancedSettings), findsOneWidget);
+    for (final title in ['资源', '核心', '网络', 'DNS', 'Tailscale', 'MITM', '证书']) {
+      await tester.scrollUntilVisible(find.text(title), 100);
+      expect(find.text(title), findsOneWidget);
+    }
+    expect(find.text('Hosts'), findsNothing);
+    await tester.scrollUntilVisible(find.text('配置资源'), 150);
     await tester.tap(find.text('配置资源'));
     await tester.pumpAndSettle();
     expect(find.text('附加规则'), findsOneWidget);
     expect(find.text('脚本'), findsOneWidget);
     Navigator.of(tester.element(find.byType(MemberProfileResources))).pop();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('进阶配置'));
-    await tester.tap(find.text('进阶配置'));
-    await tester.pumpAndSettle();
-    expect(find.byType(IosMemberAdvancedSettings), findsOneWidget);
-    for (final title in [
-      '资源',
-      '核心',
-      '网络',
-      'DNS',
-      'Tailscale',
-      'MITM',
-      '证书',
-      '设置',
-      '其他',
-    ]) {
-      await tester.scrollUntilVisible(find.text(title), 100);
-      expect(find.text(title), findsOneWidget);
-    }
-    expect(find.text('Hosts'), findsNothing);
     await tester.scrollUntilVisible(find.text('DNS'), -100);
     await Scrollable.ensureVisible(
       tester.element(find.text('DNS')),

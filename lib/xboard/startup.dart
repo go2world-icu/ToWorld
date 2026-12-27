@@ -2,6 +2,7 @@ import 'package:board_sdk/flutter_xboard_sdk.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/xboard/adapter/sdk_logging.dart';
 import 'package:fl_clash/xboard/config_check.dart';
+import 'package:fl_clash/xboard/l10n/member_localizations.dart';
 import 'package:native/native.dart';
 
 /// Everything `lib/main.dart` has to do before `bootstrap.init()`.
@@ -12,6 +13,7 @@ import 'package:native/native.dart';
 /// cannot drop them quietly — the invariants test checks main.dart still calls
 /// this.
 Future<void> xboardStartup() async {
+  appLocalizationLookup = lookupMemberLocalizations;
   SdkLogger.enable(eventOutput: forwardSdkLog);
   await resolveXboardConfig();
   // native has no iOS build — rquickjs-sys publishes no bindings for it — and

@@ -27,6 +27,8 @@ jobs:
   build-ios:
     runs-on: xcode-27
     timeout-minutes: 60
+    env:
+      IOS_UPDATE_URL: ${{ vars.IOS_UPDATE_URL }}
     outputs:
       tag: ${{ steps.context.outputs.tag }}
       publish: ${{ steps.context.outputs.publish }}

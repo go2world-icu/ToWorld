@@ -5,6 +5,27 @@ allprojects {
     }
 }
 
+val repositoryDirectory = rootProject.layout.projectDirectory.dir("..").asFile
+val caBundleLease = "gradle-${java.util.UUID.randomUUID()}"
+val dartCommand =
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        listOf("cmd", "/c", "dart.bat")
+    } else {
+        listOf("dart")
+    }
+
+fun caBundleTask(name: String, command: String) =
+    tasks.register<Exec>(name) {
+        workingDir(repositoryDirectory)
+        commandLine(
+            dartCommand +
+                listOf("tool/ca_bundle.dart", command, "--token", caBundleLease),
+        )
+    }
+
+val ensureCaBundle = caBundleTask("ensureCaBundle", "ensure")
+val restoreCaBundle = caBundleTask("restoreCaBundle", "restore")
+
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")
@@ -22,6 +43,14 @@ subprojects {
 
 gradle.projectsEvaluated {
     allprojects {
+        tasks.configureEach {
+            if (name == "cargoCore" || name.startsWith("compileFlutterBuild")) {
+                dependsOn(ensureCaBundle)
+            }
+            if (name.startsWith("assemble") || name.startsWith("bundle") || name.endsWith("UnitTest")) {
+                finalizedBy(restoreCaBundle)
+            }
+        }
         tasks.withType<JavaCompile>().configureEach {
             sourceCompatibility = JavaVersion.VERSION_17.toString()
             targetCompatibility = JavaVersion.VERSION_17.toString()

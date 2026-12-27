@@ -29,6 +29,8 @@ void main() {
       const initial = Config(themeProps: defaultThemeProps);
       final configured = await prepareXBoardStartupConfig(initial);
 
+      expect(initial.appSettingProps.autoCheckUpdate, isTrue);
+      expect(configured.appSettingProps.autoCheckUpdate, isFalse);
       expect(initial.appSettingProps.monochromeTrayIcon, isTrue);
       expect(configured.appSettingProps.monochromeTrayIcon, isFalse);
       expect(

@@ -145,6 +145,23 @@ void main() {
       expect(bridge, contains('concord_ios_open('));
       expect(bridge, contains('concord_ios_send('));
     });
+
+    test('the fork update flow stays owned by the member panel', () {
+      final about = _read('lib/xboard/features/ios_shell/member_about.dart');
+      expect(about, contains('forkUpdateActionProvider'));
+      expect(about, contains('forkUpdateSettingsProvider'));
+      expect(about, contains('ForkUpdateStatusSection'));
+      expect(about, isNot(contains('updateActionProvider')));
+      final bridge = _read('lib/xboard/bridge.dart');
+      expect(bridge, contains('_startForkUpdate'));
+      expect(bridge, contains('forkUpdateActionProvider'));
+      final defaults = _read('lib/xboard/ios_member_defaults.dart');
+      expect(defaults, contains('prepareForkUpdateSettings'));
+      expect(defaults, contains('disableUpstreamUpdateCheck'));
+      final ios = _read('ios/scripts/build_ios.sh');
+      expect(ios, contains("defines['RELEASE_TAG']"));
+      expect(ios, contains("defines['IOS_UPDATE_URL']"));
+    });
   });
 
   group('iOS: the channels the shared Dart code opens', () {
@@ -195,6 +212,53 @@ void main() {
       expect(
         _read('ios/Runner/Channels/AppChannel.swift'),
         matches(r'case "clearDownloads":\s*result\(true\)'),
+      );
+    });
+
+    test('iOS certificate actions stay on the fork channel and profile UI', () {
+      final app = _read('ios/Runner/Channels/AppChannel.swift');
+      for (final method in const [
+        'verifyRootCertificate',
+        'exportRootCertificate',
+        'openCertificateProfile',
+        'certificateProfileDelivered',
+        'openCertificateSettings',
+      ]) {
+        expect(app, contains('"$method"'));
+      }
+      final actions = _read('ios/Runner/Channels/CertificateActions.swift');
+      expect(actions, contains('SecTrustCreateWithCertificates(certificate'));
+      expect(actions, contains('UIDocumentPickerViewController(forExporting:'));
+      expect(actions, contains('SFSafariViewController(url: url)'));
+      expect(
+        actions,
+        contains('com.apple.Settings.General/ManagedConfigurationList'),
+      );
+      expect(
+        actions,
+        contains('com.apple.Settings.General/About/CERT_TRUST_SETTINGS'),
+      );
+      expect(actions, contains('com.follow.clash/ios_certificate'));
+      expect(actions, isNot(contains('UIApplication.shared.open(url)')));
+      expect(
+        actions,
+        contains('UIApplication.shared.open(urls[index], options: [:])'),
+      );
+      final store = _read('lib/xboard/ios_certificate.dart');
+      expect(store, contains('com.follow.clash/app'));
+      expect(store, contains('com.follow.clash/ios_certificate'));
+      expect(store, contains('com.apple.security.root'));
+      expect(
+        _read('lib/bootstrap.dart'),
+        contains('if (system.isIOS) iosCertificateOverride'),
+      );
+      expect(
+        _read('lib/xboard/features/ios_shell/ios_member_settings.dart'),
+        contains('IosMitmCertificateItem'),
+      );
+      expect(
+        _read('lib/xboard/features/ios_shell/member_service_status.dart'),
+        isNot(contains('views/dashboard/widgets/service_status_badge.dart')),
       );
     });
 
@@ -303,6 +367,7 @@ void main() {
       'lib/plugins/service.dart': [r"'$packageName/service'"],
       'lib/core/api/channels/ios_channel.dart': ["'com.follow.clash/core'"],
       'lib/plugins/app.dart': [r"'$packageName/app'"],
+      'lib/xboard/ios_certificate.dart': ["'com.follow.clash/ios_certificate'"],
     };
 
     for (final MapEntry(key: path, value: names) in channels.entries) {
@@ -310,7 +375,8 @@ void main() {
         final source = _read(path);
         final swift =
             _read('ios/Runner/Channels/ServiceChannel.swift') +
-            _read('ios/Runner/Channels/AppChannel.swift');
+            _read('ios/Runner/Channels/AppChannel.swift') +
+            _read('ios/Runner/Channels/CertificateActions.swift');
         for (final name in names) {
           expect(
             source,
@@ -412,7 +478,7 @@ void main() {
     test('the app is branded ToWorld', () {
       final source = _read('lib/common/constant.dart');
       expect(source, contains("const appName = 'ToWorld';"));
-      expect(source, contains("'go2world-icu/FlClash-Publish'"));
+      expect(source, contains("'go2world-icu/ToWorld'"));
     });
 
     test('the fork-specific entry points still exist', () {

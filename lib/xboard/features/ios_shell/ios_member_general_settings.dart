@@ -335,7 +335,6 @@ class IosMemberGeneralSettings extends ConsumerWidget {
         generateSection(
           title: l.logsAndDiagnostics,
           items: _logItems(),
-          footer: l.logcatDesc,
           last: true,
         ),
       ],

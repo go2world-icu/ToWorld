@@ -33,6 +33,7 @@
 		F59C8CEECCFB0A996F187F57 /* PacketTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7C2E9762BFF97E1A62AD2C00 /* PacketTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		FC10000000000000000000B1 /* ServiceChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC10000000000000000000A1 /* ServiceChannel.swift */; };
 		FC10000000000000000000B2 /* AppChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC10000000000000000000A2 /* AppChannel.swift */; };
+		FB8CA90E1DC245AF8029E6B2 /* CertificateActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB8CA90E1DC245AF8029E6A2 /* CertificateActions.swift */; };
 		F2A1B3C4D5E6F708192A3B4C /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F2A1B3C4D5E6F708192A3B4E /* Security.framework */; };
 		F2A1B3C4D5E6F708192A3B4D /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F2A1B3C4D5E6F708192A3B4F /* CoreFoundation.framework */; };
 		A4D91E6B2F8C4D7AA1B2C3D4 /* SharedStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522998A87B737E0EB48E6BEF /* SharedStateStore.swift */; };
@@ -124,6 +125,7 @@
 		D96539CDFE2575E7DB7D05BB /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		FC10000000000000000000A1 /* ServiceChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceChannel.swift; sourceTree = "<group>"; };
 		FC10000000000000000000A2 /* AppChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppChannel.swift; sourceTree = "<group>"; };
+		FB8CA90E1DC245AF8029E6A2 /* CertificateActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateActions.swift; sourceTree = "<group>"; };
 		F2A1B3C4D5E6F708192A3B4E /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		F2A1B3C4D5E6F708192A3B4F /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = System/Library/Frameworks/CoreFoundation.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -265,6 +267,7 @@
 			children = (
 				FC10000000000000000000A1 /* ServiceChannel.swift */,
 				FC10000000000000000000A2 /* AppChannel.swift */,
+				FB8CA90E1DC245AF8029E6A2 /* CertificateActions.swift */,
 			);
 			path = Channels;
 			sourceTree = "<group>";
@@ -549,6 +552,7 @@
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				FC10000000000000000000B1 /* ServiceChannel.swift in Sources */,
 				FC10000000000000000000B2 /* AppChannel.swift in Sources */,
+				FB8CA90E1DC245AF8029E6B2 /* CertificateActions.swift in Sources */,
 				05BEAD2C8C539137BADD0F42 /* AppGroup.swift in Sources */,
 				1AEC69DBC23549BAB4422353 /* CoreIPC.swift in Sources */,
 			);

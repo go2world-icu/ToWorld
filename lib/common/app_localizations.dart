@@ -5,10 +5,13 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:prism_ui/l10n.dart';
 
+AppLocalizations Function(Locale) appLocalizationLookup =
+    lookupAppLocalizations;
+
 var _currentLocale = const Locale('en');
 
 AppLocalizations get currentAppLocalizations =>
-    lookupAppLocalizations(_currentLocale);
+    appLocalizationLookup(_currentLocale);
 
 String appTitle({required bool developerBuild}) => developerBuild
     ? currentAppLocalizations.developerAppTitle(appName)
@@ -19,7 +22,7 @@ AppLocalizations loadAppLocalizations(Locale locale) {
       ? locale
       : const Locale('en');
   Intl.defaultLocale = Intl.canonicalizedLocale(_currentLocale.toString());
-  return lookupAppLocalizations(_currentLocale);
+  return appLocalizationLookup(_currentLocale);
 }
 
 // AppLocalizations.delegate would not move currentAppLocalizations along.

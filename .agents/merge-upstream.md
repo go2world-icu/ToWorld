@@ -15,8 +15,7 @@ bash tool/merge_postprocess.sh  # deps, generation, ToWorld brand/icons, guards,
 
 `tool/merge_postprocess.sh` runs after all conflicts have been resolved and staged. It rejects an unmerged index before
 submodule or generation work. Resolve generated files and icon binaries by taking either side, then let the script
-regenerate them. ARB resolution takes upstream keys and deletions, then `tool/toworld_brand.dart` reapplies ToWorld
-branding; never union old keys back into the table.
+regenerate them. Take upstream versions of `arb/`, `lib/l10n/` and `l10n.yaml` exactly, including the original brand.
 
 ## Porting upstream features to the member panel
 
@@ -72,23 +71,16 @@ copies of the old names beside upstream's new ones. The 2026-10 merge therefore 
 314 of them upstream's own pre-rewrite names, and `lib/l10n/l10n.dart` grew a getter for each — which made it the largest
 conflict in the repository (12,200 diff lines across those nine files).
 
-That is fixed at the source now: 355 keys nothing referenced were deleted, and the 199 in use moved to
-`lib/xboard/l10n/xboard_strings.dart`, which the panel's call sites reach as `xboardL10n.<key>`. The nine files carry
-only branded values, so **ARB keys and deletions follow upstream**; re-apply the existing branded values after taking theirs.
+Keep all panel translations in `lib/xboard/l10n/`. Even changing a translation reference in an upstream widget
+counts as modifying the widget. Build the variant inside XBoard. For unchanged widgets use the XBoard localization
+implementation in `member_localizations.dart`, which preserves placeholders and system identifiers.
 
-Keep it that way. A panel string belongs in the table, not in `arb/`; `test/lint/fork_invariants_test.dart` fails if an
-`xboard*` key reappears there. If a future merge does leave fork keys in the arb, the check is:
-
-```bash
-# keys the fork has and upstream does not
-comm -13 <(git show <upstream>:arb/intl_en.arb | jq -r 'keys[]' | sort) \
-         <(jq -r 'keys[]' arb/intl_en.arb | sort) > /tmp/extra.txt
-# of those, the ones nothing references — safe to delete, and analyze will
-# catch a key that was still in use
-while read -r k; do grep -rqF ".$k" lib/ --include=*.dart || echo "$k"; done < /tmp/extra.txt
-```
-
-`jq -r` on Windows emits CRLF — strip it (`tr -d '\r'`) or every key looks unreferenced.
+`tool/merge_postprocess.sh` compares the source catalogs, localization config and generated files to `MERGE_HEAD`
+before and after generation. Only a verified upstream merge refreshes `test/lint/upstream_l10n.tree` with
+`git ls-tree -r MERGE_HEAD -- arb lib/l10n l10n.yaml`. Never refresh it from the working tree or a fork commit.
+The offline gate `test/lint/upstream_l10n_test.dart` checks these files even in a shallow checkout. If upstream
+adds a display name, extend the XBoard overrides and the runtime tests. If regeneration differs, check the Flutter
+version and upstream inputs.
 
 ## Where the fork attaches (the anchors)
 
@@ -192,7 +184,7 @@ outermost to innermost:
 ## Branding
 
 `appName = 'ToWorld'` and `repository` live in `lib/common/constant.dart`, but the rename is spread across platform
-files that upstream also edits. `dart tool/toworld_brand.dart` rewrites the localized message values, and
+files that upstream also edits. `dart tool/toworld_brand.dart` only processes XBoard catalogs, and
 `test/lint/toworld_brand_test.dart` fails if any user-visible name or launcher label reverts to upstream's name.
 
 | File | What |
@@ -212,7 +204,7 @@ files that upstream also edits. `dart tool/toworld_brand.dart` rewrites the loca
 | `ios/Runner/Info.plist` | `CFBundleDisplayName`, `CFBundleName` |
 | `ios/Runner/Channels/ServiceChannel.swift` | the name Settings → VPN shows; read from `Bundle.main`'s `CFBundleDisplayName`, not written twice, and `renameIfNeeded` rewrites a configuration saved before a rename — iOS persists it with the profile, so it would otherwise keep the old name for the life of the install |
 | `android/app/**`, `android/common/**` | manifest labels and `app_name` resources |
-| `arb/*.arb`, `lib/xboard/l10n/arb/*.arb` | localized display strings; `tool/toworld_brand.dart` owns the rename and preserves technical identifiers |
+| `lib/xboard/l10n/` | Panel catalogs and runtime display names for shared components |
 | `lib/common/protocol.dart` | Linux desktop-entry `Name=` |
 | `assets_source/toworld/**`, `tool/generate_toworld_icons.dart` | fork-owned ToWorld source SVGs and generator; never edit generated icon outputs by hand |
 | `assets_source/toworld/icon_manifest.json` | pinned SHA-256 digests (including the existing iOS AppIcon set) checked by `test/lint/toworld_icons_test.dart` |
@@ -261,7 +253,7 @@ choice is the product), and prefer referencing a constant over the literal so th
 
 ## Deliberate divergences (do not "fix" these)
 
-- `appName = 'ToWorld'`, `repository = 'go2world-icu/FlClash-Publish'`.
+- `appName = 'ToWorld'`, `repository = 'go2world-icu/ToWorld'`.
 - Default theme mode is `system`, not `dark`.
 - The home directory is `<supportDirectory>/<appName>` on every platform.
 - `FunctionTag.updateStatus` exists in a shared enum; the member shell does not

@@ -61,6 +61,13 @@ class ReleaseTests(unittest.TestCase):
         ):
             with self.subTest(ref=ref, fault=fault), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
+                bundle = (
+                    b'-----BEGIN CERTIFICATE-----\nMIIB\n'
+                    b'-----END CERTIFICATE-----\n'
+                )
+                bundle_sha = hashlib.sha256(bundle).hexdigest()
+                (root / 'concord/assets').mkdir(parents=True)
+                (root / 'concord/assets/ca-certificates.crt').write_bytes(bundle)
                 ipa_dir = root / 'build/ios/ipa'
                 ipa_dir.mkdir(parents=True)
                 info = {
@@ -72,6 +79,30 @@ class ReleaseTests(unittest.TestCase):
                     package.writestr(
                         'Payload/Runner.app/Info.plist', plistlib.dumps(info)
                     )
+                    package.writestr(
+                        'Payload/Runner.app/PlugIns/PacketTunnel.appex/PacketTunnel',
+                        b'prefix' + bundle + b'suffix',
+                    )
+                    package.writestr(
+                        'Payload/Runner.app/Frameworks/App.framework/flutter_assets/'
+                        'concord/assets/ca-certificates.crt',
+                        bundle,
+                    )
+                archive_app = (
+                    root
+                    / 'build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app'
+                )
+                (archive_app / 'PlugIns/PacketTunnel.appex').mkdir(parents=True)
+                (archive_app / 'PlugIns/PacketTunnel.appex/PacketTunnel').write_bytes(
+                    b'prefix' + bundle + b'suffix'
+                )
+                asset = (
+                    archive_app
+                    / 'Frameworks/App.framework/flutter_assets/concord/assets/'
+                    'ca-certificates.crt'
+                )
+                asset.parent.mkdir(parents=True)
+                asset.write_bytes(bundle)
                 export = root / 'ExportOptions.plist'
                 export.write_bytes(plistlib.dumps({'method': 'app-store'}))
                 (root / 'env.json').write_text('{"APP_ENV": "stable"}')
@@ -99,7 +130,11 @@ class ReleaseTests(unittest.TestCase):
                     os.chdir(root)
                     with patch.dict(
                         os.environ,
-                        {'GITHUB_REF_NAME': ref, 'RELEASE_TAG': release_tag},
+                        {
+                            'GITHUB_REF_NAME': ref,
+                            'RELEASE_TAG': release_tag,
+                            'CA_BUNDLE_SHA256': bundle_sha,
+                        },
                     ), patch.object(
                         release.subprocess, 'check_output', return_value=COMMIT
                     ), patch.object(release.subprocess, 'run', side_effect=codesign):
@@ -114,6 +149,43 @@ class ReleaseTests(unittest.TestCase):
                             self.assertEqual(record['buildNumber'], '2026110102')
                 finally:
                     os.chdir(previous)
+
+    def test_ca_bundle_must_be_populated_and_match_its_pin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / '.github/workflows').mkdir(parents=True)
+            (root / '.github/workflows/build.yaml').write_text(
+                "env:\n  CA_BUNDLE_SHA256: '" + ('a' * 64) + "'\n"
+            )
+            bundle = root / 'concord/assets/ca-certificates.crt'
+            bundle.parent.mkdir(parents=True)
+            bundle.write_bytes(b'')
+            with self.assertRaisesRegex(ValueError, 'Missing populated'):
+                release.pinned_ca_bundle(root)
+            bundle.write_bytes(b'not the pinned bundle')
+            with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+                release.pinned_ca_bundle(root)
+
+    def test_ipa_ca_check_rejects_a_packet_tunnel_without_the_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = (
+                b'-----BEGIN CERTIFICATE-----\nMIIB\n'
+                b'-----END CERTIFICATE-----\n'
+            )
+            package = root / 'Runner.ipa'
+            with zipfile.ZipFile(package, 'w') as ipa:
+                ipa.writestr(
+                    'Payload/Runner.app/PlugIns/PacketTunnel.appex/PacketTunnel',
+                    b'no certificate bundle here',
+                )
+                ipa.writestr(
+                    'Payload/Runner.app/Frameworks/App.framework/flutter_assets/'
+                    'concord/assets/ca-certificates.crt',
+                    bundle,
+                )
+            with self.assertRaisesRegex(ValueError, 'does not embed'):
+                release.verify_ipa_ca(package, bundle)
 
     def test_stable_tag_requires_the_complete_numeric_tag(self):
         self.assertEqual(release.stable_version(TAG), (0, 9, 3))
@@ -564,6 +636,47 @@ class CosTests(unittest.TestCase):
         self.assertEqual(len(store.writes), 2)
         self.assertFalse(any(key.endswith('.json') for key in store.writes))
 
+    def test_manifest_keeps_release_notes_and_armv7_apk(self):
+        content = b'armv7 apk'
+        name = 'ToWorld-0.9.3-android-armv7.apk'
+        source = {
+            'tag_name': TAG,
+            'id': 1,
+            'published_at': '2026-11-01T00:00:00Z',
+            'body': '- Fixed UDP fallback',
+            'assets': [
+                {
+                    'name': name,
+                    'size': len(content),
+                    'digest': 'sha256:' + hashlib.sha256(content).hexdigest(),
+                    'browser_download_url': 'https://github.com/example/' + name,
+                }
+            ],
+        }
+        store = MemoryStore()
+
+        def download(*args, **kwargs):
+            (directory / name).write_bytes(content)
+
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            with patch.object(cos.subprocess, 'run', side_effect=download), patch.object(
+                cos, 'verify_cdn'
+            ):
+                cos.publish(
+                    source,
+                    COMMIT,
+                    {'prefix': 'toworld', 'publicBaseUrl': 'https://cdn.example.com'},
+                    store,
+                    directory,
+                )
+        manifest_key = next(
+            key for key in store.objects if key.endswith('/android/manifest.json')
+        )
+        manifest = json.loads(store.objects[manifest_key])
+        self.assertEqual(manifest['body'], '- Fixed UDP fallback')
+        self.assertEqual(manifest['assets'][0]['architecture'], 'armv7')
+
     def test_retries_preserve_immutable_manifest_and_artifact_bytes(self):
         store = MemoryStore()
         with tempfile.TemporaryDirectory() as directory:
@@ -589,6 +702,7 @@ class IosScriptTests(unittest.TestCase):
         self.assertIn('actions/download-artifact@v4', testflight)
         self.assertIn('release_tools.py validate-ios', testflight)
         self.assertIn('UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}', workflow)
+        self.assertIn('IOS_UPDATE_URL: ${{ vars.IOS_UPDATE_URL }}', workflow)
         self.assertEqual(workflow.count('--build-number "$IOS_BUILD_NUMBER"'), 2)
 
     def test_verify_and_archive_commands_use_the_same_core_entry(self):
@@ -615,6 +729,27 @@ class IosScriptTests(unittest.TestCase):
             capture_output=True,
         )
         self.assertNotEqual(result.returncode, 0)
+
+    def test_ios_build_carries_release_tag_and_update_url(self):
+        script = Path(__file__).resolve().parents[3] / 'ios/scripts/build_ios.sh'
+        result = subprocess.run(
+            [
+                'bash',
+                str(script),
+                'verify',
+                '--release-tag',
+                'v0.9.3-pre.1',
+                '--ios-update-url',
+                'https://testflight.apple.com/join/example',
+                '--dry-run',
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = script.read_text()
+        self.assertIn("defines['RELEASE_TAG'] = sys.argv[2]", source)
+        self.assertIn("defines['IOS_UPDATE_URL'] = sys.argv[3]", source)
 
 
 if __name__ == '__main__':

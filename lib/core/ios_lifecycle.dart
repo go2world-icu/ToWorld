@@ -29,6 +29,15 @@ Future<bool> shouldDeferApply(Ref ref, {required bool isBoot}) async {
   }
 }
 
+Future<void> reconcileIosCoreConnected({
+  required Future<void> Function() startCore,
+  required bool Function() coreConnected,
+  required Future<void> Function() applyProfile,
+}) async {
+  await startCore();
+  if (coreConnected()) await applyProfile();
+}
+
 /// Reads the extension's own record of Core startup and TUN attachment.
 final iosCoreBootProvider = FutureProvider<IosCoreState?>((ref) async {
   if (!ref.watch(isStartProvider)) return null;

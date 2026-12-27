@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 STABLE_TAG = re.compile(r'v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\Z')
-REPOSITORY = 'go2world-icu/FlClash'
+REPOSITORY = 'go2world-icu/ToWorld'
 
 
 def stable_version(tag):
@@ -29,6 +29,66 @@ def sha256(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def pinned_ca_bundle(root=None):
+    expected = os.environ.get('CA_BUNDLE_SHA256', '')
+    if not re.fullmatch(r'[0-9a-f]{64}', expected):
+        source = Path(root or '.') / '.github/workflows/build.yaml'
+        match = re.search(
+            r'^\s+CA_BUNDLE_SHA256:\s*[\x27\x22]?([0-9a-f]{64})',
+            source.read_text(),
+            re.M,
+        )
+        if not match:
+            raise ValueError('Missing pinned CA_BUNDLE_SHA256')
+        expected = match[1]
+    bundle_path = Path(root or '.') / 'concord/assets/ca-certificates.crt'
+    if not bundle_path.is_file() or bundle_path.stat().st_size == 0:
+        raise ValueError('Missing populated CA certificate bundle')
+    actual = sha256(bundle_path)
+    if actual != expected:
+        raise ValueError(f'CA certificate bundle checksum mismatch: {actual}')
+    bundle = bundle_path.read_bytes()
+    if b'-----BEGIN CERTIFICATE-----' not in bundle:
+        raise ValueError('CA certificate bundle contains no PEM certificates')
+    return bundle
+
+
+def verify_ios_ca(app, bundle):
+    binary = app / 'PlugIns/PacketTunnel.appex/PacketTunnel'
+    if not binary.is_file() or bundle not in binary.read_bytes():
+        raise ValueError(f'PacketTunnel does not embed the pinned CA bundle: {app}')
+    asset = (
+        app
+        / 'Frameworks/App.framework/flutter_assets/concord/assets/ca-certificates.crt'
+    )
+    if not asset.is_file() or asset.read_bytes() != bundle:
+        raise ValueError(f'App CA asset does not match the pinned bundle: {app}')
+
+
+def verify_ipa_ca(package, bundle):
+    with zipfile.ZipFile(package) as ipa:
+        cores = [
+            name
+            for name in ipa.namelist()
+            if re.fullmatch(
+                r'Payload/[^/]+\.app/PlugIns/PacketTunnel\.appex/PacketTunnel',
+                name,
+            )
+        ]
+        if len(cores) != 1 or bundle not in ipa.read(cores[0]):
+            raise ValueError('IPA PacketTunnel does not embed the pinned CA bundle')
+        assets = [
+            name
+            for name in ipa.namelist()
+            if re.fullmatch(
+                r'Payload/[^/]+\.app/Frameworks/App\.framework/flutter_assets/concord/assets/ca-certificates\.crt',
+                name,
+            )
+        ]
+        if len(assets) != 1 or ipa.read(assets[0]) != bundle:
+            raise ValueError('IPA CA asset does not match the pinned bundle')
 
 
 def github(path):
@@ -115,6 +175,7 @@ def context():
 def record_ios(mode, export_options=None):
     dist = Path('dist')
     dist.mkdir(exist_ok=True)
+    ca_bundle = pinned_ca_bundle()
     source_sha = subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], text=True
     ).strip()
@@ -143,6 +204,8 @@ def record_ios(mode, export_options=None):
         archive_app = Path(
             'build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app'
         )
+        verify_ios_ca(archive_app, ca_bundle)
+        verify_ipa_ca(files[0], ca_bundle)
         subprocess.run(
             ['codesign', '--verify', '--deep', '--strict', str(archive_app)], check=True
         )
@@ -173,6 +236,7 @@ def record_ios(mode, export_options=None):
             'app-store' if method in ('app-store', 'app-store-connect') else method
         )
     else:
+        verify_ios_ca(app, ca_bundle)
         info = plistlib.loads((app / 'Info.plist').read_bytes())
         extension = app / 'PlugIns/PacketTunnel.appex/Info.plist'
         if not extension.is_file():

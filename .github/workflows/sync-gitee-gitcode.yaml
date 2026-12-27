@@ -25,7 +25,7 @@ jobs:
         run: |
           TAG="${{ github.event.inputs.tag }}"
           if [ -z "$TAG" ]; then
-            TAG=$(curl -s "https://api.github.com/repos/go2world-icu/FlClash/releases/latest" \
+            TAG=$(curl -s "https://api.github.com/repos/go2world-icu/ToWorld/releases/latest" \
               | grep -o '"tag_name":"[^"]*"' | head -1 | cut -d'"' -f4)
           fi
           [ -z "$TAG" ] && { echo "ERROR: 无法解析 tag"; exit 1; }
@@ -36,7 +36,7 @@ jobs:
         run: |
           mkdir -p dist
           cd dist
-          urls=$(curl -s "https://api.github.com/repos/go2world-icu/FlClash/releases/tags/$TAG" \
+          urls=$(curl -s "https://api.github.com/repos/go2world-icu/ToWorld/releases/tags/$TAG" \
             | grep -o '"browser_download_url":"[^"]*"' | sed 's/.*"browser_download_url":"//;s/"$//')
           [ -z "$urls" ] && echo "WARNING: $TAG 没有附件"
           echo "$urls" | while read -r url; do

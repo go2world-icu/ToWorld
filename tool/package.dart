@@ -17,6 +17,7 @@ import 'src/package/tools.dart';
 import 'src/package/tsnet_pin.dart';
 import 'src/package/version.dart';
 import 'src/package/windows.dart';
+import 'ca_bundle.dart';
 
 const defaultTargets = <ReleaseOs, List<String>>{
   ReleaseOs.android: ['apk'],
@@ -153,6 +154,43 @@ List<String> flutterBuildArguments(
     context.buildNumber,
     if (verbose) '--verbose',
   ];
+}
+
+Future<void> _verifyPackagedCaBundle(
+  PackageContext context,
+  List<PlannedArtifact> artifacts,
+) async {
+  final root = Directory.current;
+  final bundle = await pinnedBundleBytes(root);
+  if (context.os == ReleaseOs.android) {
+    for (final artifact in artifacts.where(
+      (item) => item.name.endsWith('.apk'),
+    )) {
+      final apk = File(context.outputPath(artifact.name));
+      final checked = await verifyApkCaBundle(apk, bundle);
+      stdout.writeln(
+        'verified CA bundle in ${artifact.name}: ${checked.join(', ')}',
+      );
+    }
+    return;
+  }
+  final key = switch (context.os) {
+    ReleaseOs.macos => 'macos',
+    ReleaseOs.linux =>
+      'linux-${context.arch == ReleaseArch.amd64 ? 'x64' : 'arm64'}',
+    ReleaseOs.windows =>
+      'windows-${context.arch == ReleaseArch.amd64 ? 'x64' : 'arm64'}',
+    ReleaseOs.android => throw const PackageError('unreachable Android path'),
+  };
+  final current = File(context.path('libclash/$key/current'));
+  if (!await current.exists()) {
+    throw PackageError('${current.path} was not published by the Core build');
+  }
+  final id = (await current.readAsString()).trim();
+  final extension = context.os == ReleaseOs.windows ? '.exe' : '';
+  final core = File(context.path('libclash/$key/$id/FlClashCore$extension'));
+  await verifyArtifactContainsBundle(core, bundle);
+  stdout.writeln('verified CA bundle in ${core.path}');
 }
 
 /// The app compares a prerelease by its tag, since its version name is only
@@ -332,8 +370,15 @@ Future<int> _package(ArgResults results) async {
     return 0;
   }
 
-  for (final step in steps) {
-    await step.run(verbose: verbose);
+  stdout.writeln('ensure and verify the pinned CA bundle');
+  final caLease = await CaBundleLease.acquire(Directory.current);
+  try {
+    for (final step in steps) {
+      await step.run(verbose: verbose);
+    }
+    await _verifyPackagedCaBundle(context, artifacts);
+  } finally {
+    await caLease.release();
   }
   final entries = [
     for (final artifact in artifacts) await describeArtifact(context, artifact),

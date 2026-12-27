@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/mitm_trust.dart';
+import 'package:fl_clash/common/release_asset.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/toworld_brand.dart';
@@ -8,31 +10,113 @@ import '../../tool/toworld_brand.dart';
 String _read(String path) => File(path).readAsStringSync();
 
 void main() {
-  test('all upstream and member locales use the fork name', () {
+  test('the branding tool writes only member catalogs', () {
     expect(brand, 'ToWorld');
     expect(appName, brand);
     final files = catalogs.toList();
-    for (final root in ['arb/', 'lib/xboard/l10n/arb/']) {
+    expect(files, isNotEmpty);
+    for (final file in files) {
       expect(
-        files.any((f) => f.path.replaceAll('\\', '/').startsWith(root)),
-        isTrue,
-        reason: root,
+        file.path.replaceAll('\\', '/'),
+        startsWith('lib/xboard/l10n/arb/'),
       );
     }
     expect(
       files.expand(unbrandedMessages),
       isEmpty,
-      reason: 'Run dart tool/toworld_brand.dart and flutter gen-l10n',
+      reason:
+          'Run dart tool/toworld_brand.dart and bash tool/generate_xboard_l10n.sh',
     );
   });
 
   test('display names change without rewriting system identifiers or URLs', () {
     const identifiers =
         'FlClashCore FlClashCore.exe FlClashHelperService '
-        'FlClashHelperService.exe FlClash.lock FlClash MITM CA '
+        'FlClashHelperService.exe FlClash.lock '
         'https://example.org/FlClash';
     expect(brandMessage('启动FlClash。 $identifiers'), '启动ToWorld。 $identifiers');
     expect(brandMessage('Open ToWorld'), 'Open ToWorld');
+  });
+
+  test('MITM roots, exports and installation labels carry the brand', () {
+    expect(brandMessage('FlClash MITM CA'), '$brand MITM CA');
+    expect(mitmCertificateFileName, '$brand CA.crt');
+    expect(LinuxMitmTrustStore.nickname, '$brand MITM CA');
+    expect(
+      _read('android/app/src/main/assets/mitm_ca/module.prop').split('\n'),
+      contains('name=$brand MITM CA'),
+    );
+    expect(
+      _read('build_config.yaml').split('\n'),
+      contains('product_name: $brand'),
+    );
+    expect(
+      _read('.cargo/config.toml').split('\n'),
+      contains('CONCORD_PRODUCT_NAME = "$brand"'),
+    );
+    expect(
+      _read('plugins/setup/setup_hooks/lib/src/dist.dart'),
+      contains("'CONCORD_PRODUCT_NAME': config.productName"),
+    );
+    expect(
+      _read('android/core/build.gradle.kts'),
+      contains('environment("CONCORD_PRODUCT_NAME", productName.get())'),
+    );
+    expect(
+      _read('concord/crates/common/src/lib.rs'),
+      contains('option_env!("CONCORD_PRODUCT_NAME")'),
+    );
+    expect(
+      _read('concord/crates/mitm/src/ca.rs'),
+      contains('"{PRODUCT_NAME} CA '),
+    );
+    final iosCertificate = _read('lib/xboard/ios_certificate.dart');
+    expect(iosCertificate, contains(r'$appName MITM CA'));
+    expect(iosCertificate, contains(r'$appName CA.cer'));
+    expect(
+      _read('ios/Runner/Channels/CertificateActions.swift'),
+      contains('CFBundleDisplayName'),
+    );
+  });
+
+  test('release names and update sources use the fork brand', () {
+    expect(repository, 'go2world-icu/$brand');
+    expect(releaseFilePrefix, brand);
+    expect(releaseChecksumsName('1.0.0'), '$brand-1.0.0-SHA256SUMS');
+    for (final os in ReleaseOs.values) {
+      expect(
+        releaseAssetName(
+          version: '1.0.0',
+          os: os,
+          arch: ReleaseArch.arm64,
+          extension: 'zip',
+        ),
+        '$brand-1.0.0-${os.name}-arm64.zip',
+      );
+    }
+    expect(
+      _read('.github/workflows/build-ios-fastlane.yaml'),
+      contains('dist/$brand-\${RELEASE_TAG#v}-ios-arm64.ipa'),
+    );
+    final ios = _read('tool/distribution/release_tools.py');
+    expect(ios, contains("'$brand-{label}-ios-arm64.ipa'"));
+    expect(ios, contains("'$brand-ios-arm64-unsigned.zip'"));
+    for (final path in [
+      '.github/workflows/build.yaml',
+      '.github/workflows/publish-cos.yaml',
+      '.github/workflows/sync-gitee-gitcode.yaml',
+      '.github/release_template.md',
+      '.github/homebrew_cask_template.rb',
+      'site/assets/shared.js',
+      'tool/distribution/release_tools.py',
+    ]) {
+      expect(_read(path), contains(repository), reason: path);
+      expect(
+        _read(path),
+        isNot(contains('go2world-icu/FlClash')),
+        reason: path,
+      );
+    }
   });
 
   test('desktop app names and launchers use the fork name', () {

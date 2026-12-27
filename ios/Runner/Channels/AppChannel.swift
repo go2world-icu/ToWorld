@@ -10,6 +10,7 @@ import UIKit
 class AppChannel: NSObject {
     static let name = "com.follow.clash/app"
 
+    private let certificateActions: CertificateActions
     private let channel: FlutterMethodChannel
     private let networkQueue = DispatchQueue(label: "com.follow.clash.network")
     private var networkMonitor: NWPathMonitor?
@@ -19,6 +20,7 @@ class AppChannel: NSObject {
 
     init(messenger: FlutterBinaryMessenger) {
         channel = FlutterMethodChannel(name: Self.name, binaryMessenger: messenger)
+        certificateActions = CertificateActions(messenger: messenger)
         super.init()
         channel.setMethodCallHandler { [weak self] call, result in
             self?.handle(call, result: result)
@@ -27,6 +29,9 @@ class AppChannel: NSObject {
 
     private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
         switch call.method {
+        case "verifyRootCertificate", "exportRootCertificate", "openCertificateProfile",
+             "certificateProfileDelivered", "openCertificateSettings":
+            certificateActions.handle(call, result: result)
         case "watchNetwork":
             networkWatching = call.arguments as? Bool == true
             if networkWatching {

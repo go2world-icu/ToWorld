@@ -89,6 +89,18 @@ With `CONCORD_IOS_SELFTEST=1`, Runner also writes `[ConcordSelfTest] BEGIN`, `UD
 
 ## Checks
 
+The repository keeps `concord/assets/ca-certificates.crt` as an empty placeholder. Every build entry
+point runs `tool/ca_bundle.dart` to fetch the pinned bundle when it is empty, verify its SHA-256 and
+certificate count, and check the finished PacketTunnel or APK artifact embeds the same bytes. Use
+`bash ios/scripts/build_ios.sh profile --env pre` for a local Profile build; the script keeps the
+bundle populated through the Rust and Flutter steps and restores the placeholder when it exits. To
+inspect an existing build directly:
+
+```sh
+dart tool/ca_bundle.dart inspect build/ios/iphoneos/Runner.app
+dart tool/ca_bundle.dart inspect build/app/outputs/apk/profile/app-profile.apk
+```
+
 The `concord-ios-host` host test builds a synthetic utun pair and drives the same FFI, Engine, and TUN
 path:
 
@@ -140,6 +152,10 @@ The member-panel startup path intentionally forces `autoRun` off on iOS.
 - Tailscale is statically linked into `ConcordIOS` on iOS. Its Go runtime and tailnet node start
   with the PacketTunnel and are stopped by `concord_ios_shutdown`; no manual Go heap cleanup is
   required from Swift.
+- The iOS host enables Concord's MITM engine for TLS decryption, host rules, and rewrites, while
+  leaving the optional QuickJS engine out of the PacketTunnel to stay within the 50 MiB extension
+  limit. JavaScript MITM scripts remain unavailable on iOS and are reported as unsupported by the
+  Core.
 - iOS does not implement Android's per-app access control or system HTTP proxy; `allowBypass` only
   maps to `includeAllNetworks`, which cannot exclude selected apps.
 - The utun descriptor lookup still depends on NetworkExtension's private socket key or a validated

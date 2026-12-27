@@ -746,8 +746,9 @@ The project has no design library: `test/lint/design_package_test.dart` bans imp
 transitive dependencies. Widgets come from `package:flutter/widgets.dart` and components, the `ThemeData` and the
 `ColorScheme` from `prism_ui`.
 
-Strings live in `arb/intl_{en,zh,ja,ru,fr,es,ko}.arb` — flat JSON. Add a key to all seven, then regenerate with
-`flutter gen-l10n`. A key missing from a locale is generated with its English text and reported as untranslated, so add
+Fork strings live in `lib/xboard/l10n/`. Keep upstream ARBs, generated translations and configuration identical to
+the merged revision. Implement components with changed translation references in XBoard. See
+[merge-upstream.md](merge-upstream.md) for the gate. Upstream uses seven flat JSON files under `arb/`. A key missing from a locale is generated with its English text and reported as untranslated, so add
 the translation rather than leaving it out. The only metadata is in `intl_en.arb`: a message with more than one
 placeholder declares them in the order the text first uses them, under `@key.placeholders`, since `gen-l10n` otherwise
 orders the parameters alphabetically and, as they are untyped `Object`s, a call written in text order would pass them

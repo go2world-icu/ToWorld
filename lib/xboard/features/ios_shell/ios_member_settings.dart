@@ -6,17 +6,13 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/list_item.dart';
-import 'package:fl_clash/views/about.dart';
 import 'package:fl_clash/views/access.dart';
-import 'package:fl_clash/views/backup_and_restore.dart';
 import 'package:fl_clash/views/config/filters.dart';
 import 'package:fl_clash/views/config/icon_sets.dart';
 import 'package:fl_clash/views/config/mitm.dart';
 import 'package:fl_clash/views/config/mitm_modules.dart';
 import 'package:fl_clash/views/config/providers.dart';
 import 'package:fl_clash/views/config/scripts.dart';
-import 'package:fl_clash/views/developer.dart';
-import 'package:fl_clash/views/disclaimer.dart';
 import 'package:fl_clash/views/hotkey.dart';
 import 'package:fl_clash/views/profiles/custom/custom_proxies.dart';
 import 'package:fl_clash/views/theme.dart';
@@ -32,6 +28,7 @@ import 'ios_member_network_settings.dart';
 import 'ios_member_setting_controls.dart';
 import 'ios_member_strings.dart';
 import 'ios_member_tailscale_settings.dart';
+import 'ios_mitm_certificate.dart';
 import 'member_connection.dart';
 
 Widget _link(BuildContext context, Glyph glyph, String title, Widget page) =>
@@ -51,12 +48,15 @@ class IosMemberAdvancedSettings extends ConsumerWidget {
     final l = context.appLocalizations;
     final ios = ref.watch(memberUsesIosTunnelProvider);
     final android = !ios && (isAndroid ?? system.isAndroid);
-    final developerMode = ref.watch(
-      appSettingProvider.select((state) => state.developerMode),
-    );
     final navigation = ref
         .watch(moreToolsSelectorStateProvider)
-        .navigationItems;
+        .navigationItems
+        .where(
+          (item) =>
+              item.label != PageLabel.requests &&
+              item.label != PageLabel.usage &&
+              item.label != PageLabel.logs,
+        );
     return IosMemberSettingsPage(
       title: context.iosMemberStrings.advancedConfig,
       isLoading: ref.watch(loadingProvider(LoadingTag.mitm)),
@@ -95,11 +95,39 @@ class IosMemberAdvancedSettings extends ConsumerWidget {
         ),
         _Mitm(android: android),
         generateSection(
-          title: l.settings,
+          items: [
+            _link(
+              context,
+              AppGlyphs.resources,
+              l.profileResources,
+              const MemberProfileResources(),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class MemberSettings extends ConsumerWidget {
+  const MemberSettings({super.key, this.isAndroid});
+
+  final bool? isAndroid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final ios = ref.watch(memberUsesIosTunnelProvider);
+    final desktop =
+        !ios && !(isAndroid ?? system.isAndroid) && system.isDesktop;
+    return IosMemberSettingsPage(
+      title: l.settings,
+      sections: [
+        generateSection(
           items: [
             const MemberLanguageRow(),
             _link(context, AppGlyphs.paintbrush, l.theme, const ThemeView()),
-            if (!ios && !android && system.isDesktop)
+            if (desktop)
               _link(
                 context,
                 AppGlyphs.keyboard,
@@ -108,35 +136,10 @@ class IosMemberAdvancedSettings extends ConsumerWidget {
               ),
             _link(
               context,
-              AppGlyphs.backupRestore,
-              l.backupAndRestore,
-              const BackupAndRestore(),
-            ),
-            _link(
-              context,
               AppGlyphs.settings,
               l.general,
               const IosMemberGeneralSettings(),
             ),
-          ],
-        ),
-        generateSection(
-          title: l.other,
-          items: [
-            _link(
-              context,
-              AppGlyphs.gavel,
-              l.disclaimer,
-              const DisclaimerView(),
-            ),
-            if (developerMode)
-              _link(
-                context,
-                AppGlyphs.cpu,
-                l.developerMode,
-                const DeveloperView(),
-              ),
-            _link(context, AppGlyphs.info, l.about, const AboutView()),
           ],
         ),
       ],
@@ -229,6 +232,8 @@ class _Mitm extends ConsumerWidget {
             leading: const GlyphIcon(AppGlyphs.certificate),
             title: Text(l.certificate),
           )
+        else if (ref.watch(memberUsesIosTunnelProvider))
+          const IosMitmCertificateItem()
         else
           MitmCertificateItem(isAndroid: android),
         const MitmModulesItem(),

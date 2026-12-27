@@ -22,6 +22,11 @@ The optional `build_number` overrides the build number in both build modes. Leav
 empty uses the pubspec build number; TestFlight uploads need a number greater than the
 one already uploaded. The source commit and application version remain in the artifact record.
 
+Set the repository Variable `IOS_UPDATE_URL` to the public TestFlight invite or App Store
+URL used by the in-app update prompt. The iOS build writes it into `env.json` as
+`IOS_UPDATE_URL`. When it is unset, the app tries the App Store lookup for bundle id
+`uk.toworld.clash` and falls back to `https://toworld.uk/`.
+
 ## iOS entry point
 
 ```bash
@@ -73,6 +78,10 @@ Uploads check MD5, object SHA256 metadata/size and downloaded CDN bytes. A confl
 object or failed CDN validation aborts before advancing channels. Channels have a 60-second
 cache policy; configure CDN rules to respect it. Urgent channel changes may require a CDN
 cache purge. An older release cannot replace a newer channel recommendation.
+
+The app reads `channels/stable/<platform>.json` and the referenced manifest for stable
+checks and installs. It uses each asset's CDN URL, headers, size and SHA-256, then falls back
+to GitHub when the COS files are missing or unusable.
 
 COS accepts Android, Windows, macOS and Linux installers only. Windows uploads include
 only EXE installers; ZIP archives remain available on GitHub Release. iOS IPA files and their

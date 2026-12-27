@@ -1,24 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-const brand = 'ToWorld';
+import 'package:fl_clash/xboard/l10n/brand_message.dart';
 
-final _names = RegExp(
-  r'https?://[^\s"]+|FlClash(?:Core(?:\.exe)?|HelperService(?:\.exe)?| MITM CA|\.lock)\b|FlClash',
-);
+export 'package:fl_clash/xboard/l10n/brand_message.dart';
 
-String brandMessage(String message) => message.replaceAllMapped(
-  _names,
-  (match) => match[0] == 'FlClash' ? brand : match[0]!,
-);
-
-Iterable<File> get catalogs sync* {
-  for (final directory in ['arb', 'lib/xboard/l10n/arb']) {
-    yield* Directory(
-      directory,
-    ).listSync().whereType<File>().where((file) => file.path.endsWith('.arb'));
-  }
-}
+Iterable<File> get catalogs => Directory(
+  'lib/xboard/l10n/arb',
+).listSync().whereType<File>().where((file) => file.path.endsWith('.arb'));
 
 Iterable<String> unbrandedMessages(File file) sync* {
   final data = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;

@@ -36,6 +36,14 @@ class XBoardStorageService {
   static const String _savedPasswordKey = 'xboard_saved_password';
   static const String _rememberPasswordKey = 'xboard_remember_password';
 
+  static const _healthToolsKey = 'xboard_health_tools_unlocked';
+
+  Future<bool> healthToolsUnlocked() async =>
+      (await _storage.getBool(_healthToolsKey)).dataOrNull == true;
+
+  Future<bool> unlockHealthTools() async =>
+      (await _storage.setBool(_healthToolsKey, true)).dataOrNull == true;
+
   String _ownedProfilesKey(String email) =>
       'xboard_owned_profiles_${sha256.convert(utf8.encode(email.trim().toLowerCase()))}';
 

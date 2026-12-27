@@ -11,7 +11,14 @@ Use this for localization work in this repository, especially hardcoded UI text 
 
 Do not use this for README translation sync or manual edits to generated localization Dart.
 
-## Workflow
+## ToWorld fork
+
+For a fork change use `lib/xboard/l10n/` and the XBoard generation script. Keep upstream catalogs,
+`lib/l10n/` and `l10n.yaml` identical to the merged revision. A component that needs a different string reference
+belongs in `lib/xboard/`. Follow the localization rules in `.agents/merge-upstream.md` and run
+`flutter test test/lint/upstream_l10n_test.dart`. The upstream workflow below describes upstream inputs only.
+
+## Upstream Workflow
 
 1. Scan user-facing Dart text before opening many files. Flutter's `gen-l10n` reads `arb/` and writes `lib/l10n/`
    with the options in `l10n.yaml`:

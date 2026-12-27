@@ -163,25 +163,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Future<void> _login() async {
     if (_formKey.currentState!.validate()) {
       final userNotifier = ref.read(xboardUserProvider.notifier);
-      final success = await userNotifier.login(
-        _emailController.text,
-        _passwordController.text,
-      );
+      final email = _emailController.text;
+      final password = _passwordController.text;
+      final success = await userNotifier.login(email, password);
       if (mounted) {
         if (success) {
-          if (_rememberPassword) {
-            await _storageService.saveCredentials(
-              _emailController.text,
-              _passwordController.text,
-              true,
-            );
-          } else {
-            await _storageService.saveCredentials(
-              _emailController.text,
-              '',
-              false,
-            );
-          }
+          await _storageService.saveCredentials(
+            email,
+            _rememberPassword ? password : '',
+            _rememberPassword,
+          );
           if (mounted) {
             XBoardNotification.showSuccess(xboardL10n.xboardLoginSuccess);
             Future.delayed(const Duration(milliseconds: 500), () {
@@ -294,7 +285,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     ];
   }
 
-  List<Widget> _credentials(TextTheme textTheme) {
+  List<Widget> _credentials() {
     return [
       XBInputField(
         controller: _emailController,
@@ -339,7 +330,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           return null;
         },
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Checkbox(
+            semanticLabel: xboardL10n.xboardRememberPassword,
+            value: _rememberPassword,
+            onChanged: (value) =>
+                setState(() => _rememberPassword = value ?? false),
+          ),
+          Flexible(
+            child: TextButton(
+              onPressed: () =>
+                  setState(() => _rememberPassword = !_rememberPassword),
+              child: Text(xboardL10n.xboardRememberPassword),
+            ),
+          ),
+        ],
+      ),
       if (widget.managedIos)
         Row(
           children: [
@@ -356,37 +364,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               ),
             ),
           ],
-        )
-      else
-        Row(
-          children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: _rememberPassword,
-                onChanged: (value) {
-                  setState(() {
-                    _rememberPassword = value ?? false;
-                  });
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () {
-                setState(() {
-                  _rememberPassword = !_rememberPassword;
-                });
-              },
-              child: Text(
-                xboardL10n.xboardRememberPassword,
-                style: textTheme.bodyMedium,
-              ),
-            ),
-          ],
         ),
-      const SizedBox(height: 32),
+      const SizedBox(height: 16),
     ];
   }
 
@@ -438,7 +417,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ..._loginHeader(colorScheme, textTheme),
-                    ..._credentials(textTheme),
+                    ..._credentials(),
                     SizedBox(
                       height: 48,
                       child: FilledButton(

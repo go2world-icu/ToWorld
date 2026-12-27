@@ -16,7 +16,7 @@ typedef ReleaseLookup = ({String reader, String name});
 const _desktopArches = ['amd64', 'arm64'];
 
 List<String> siteAssetNames(String script, String version) {
-  const naming = r'`FlClash-${release.version}-${id}`';
+  const naming = r'`ToWorld-${release.version}-${id}`';
   if (!script.contains(naming)) {
     throw const PackageError(
       '$siteScript no longer builds names as $naming; '
@@ -36,7 +36,7 @@ List<String> siteAssetNames(String script, String version) {
   return [
     for (final id in ids)
       for (final expanded in _expandArch(id, r'${goArch(arch)}'))
-        'FlClash-$version-$expanded',
+        '$releaseFilePrefix-$version-$expanded',
   ];
 }
 
@@ -122,6 +122,9 @@ List<String> releaseContractFailures(String root, String directory) {
       p.basename(file.path),
   };
   final failures = [
+    for (final entry in entries)
+      if (!entry.name.startsWith('$releaseFilePrefix-$version-'))
+        'Unexpected package name: ${entry.name}',
     for (final lookup in releaseLookups(root, version))
       if (!present.contains(lookup.name))
         '${lookup.reader} looks for ${lookup.name}, which is missing',

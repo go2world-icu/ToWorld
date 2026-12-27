@@ -7,12 +7,12 @@ cask "flclash" do
     sha256 arm:   "ARM_SHA256",
            intel: "AMD_SHA256"
 
-    url "https://github.com/concord-net/FlClash/releases/download/v#{version}/FlClash-#{version}-macos-#{arch}.dmg"
+    url "https://github.com/go2world-icu/ToWorld/releases/download/v#{version}/ToWorld-#{version}-macos-#{arch}.dmg"
   end
 
-  name "FlClash"
+  name "ToWorld"
   desc "Multi-platform proxy client based on the Concord core"
-  homepage "https://github.com/concord-net/FlClash"
+  homepage "https://github.com/go2world-icu/ToWorld"
 
   livecheck do
     url :url
@@ -21,12 +21,12 @@ cask "flclash" do
 
   depends_on :macos
 
-  app "FlClash.app"
+  app "ToWorld.app"
 
   postflight_steps do
     run "/usr/bin/xattr",
-        args:           ["-rd", "com.apple.quarantine", "{{appdir}}/FlClash.app"],
-        writable_paths: ["FlClash.app"],
+        args:           ["-rd", "com.apple.quarantine", "{{appdir}}/ToWorld.app"],
+        writable_paths: ["ToWorld.app"],
         writable_base:  :appdir
   end
 

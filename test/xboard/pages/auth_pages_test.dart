@@ -1,13 +1,26 @@
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:board_sdk/flutter_xboard_sdk.dart' show ConfigModel;
+import 'package:fl_clash/xboard/features/auth/models/auth_state.dart';
 import 'package:fl_clash/xboard/features/auth/pages/forgot_password_page.dart';
 import 'package:fl_clash/xboard/features/auth/pages/login_page.dart';
 import 'package:fl_clash/xboard/features/auth/pages/register_page.dart';
 import 'package:fl_clash/xboard/features/auth/providers/config_provider.dart';
+import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
+import 'package:fl_clash/xboard/services/storage/xboard_storage_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/xboard_provider_fakes.dart';
 import '../support/xboard_support.dart';
+
+class _LoginNotifier extends FakeUserAuthNotifier {
+  _LoginNotifier() : super(const UserAuthState(isInitialized: true));
+
+  @override
+  Future<bool> login(String email, String password) async =>
+      email == 'member@example.test' && password == 'test-password';
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +28,73 @@ void main() {
   setUpAll(() => loadAppLocalizations(const Locale('en')));
 
   group('LoginPage', () {
+    testWidgets(
+      'managed sign-in remembers only successful opt-in credentials',
+      (tester) async {
+        FlutterSecureStorage.setMockInitialValues({});
+        addTearDown(() => FlutterSecureStorage.setMockInitialValues({}));
+        final storage = FakeStorage();
+        final service = XBoardStorageService(storage);
+        Future<void> open() async {
+          await pumpXboard(
+            tester,
+            const LoginPage(managedIos: true),
+            overrides: [
+              ...xboardBaseOverrides(storage: storage),
+              xboardUserProvider.overrideWith(_LoginNotifier.new),
+            ],
+          );
+          await tester.tap(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is Checkbox &&
+                  widget.semanticLabel == 'I have read the privacy information',
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> submit() async {
+          await tester.tap(
+            find.widgetWithText(FilledButton, 'Sign in and sync'),
+          );
+          await tester.pumpAndSettle();
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        await open();
+        final email = find.byType(TextField).first;
+        final password = find.byType(TextField).last;
+        await tester.enterText(email, 'member@example.test');
+        await tester.enterText(password, 'wrong');
+        await tester.tap(find.text('Remember Password'));
+        await tester.pump();
+        await submit();
+        expect(await service.getSavedPassword(), isNull);
+        await tester.enterText(password, 'test-password');
+        await submit();
+        expect(await service.getSavedPassword(), 'test-password');
+        expect(storage.cache.values, isNot(contains('test-password')));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await open();
+        expect(
+          tester.widget<TextField>(email).controller!.text,
+          'member@example.test',
+        );
+        expect(
+          tester.widget<TextField>(password).controller!.text,
+          'test-password',
+        );
+        expect(tester.widget<TextField>(password).obscureText, isTrue);
+        await tester.tap(find.text('Remember Password'));
+        await tester.pump();
+        await submit();
+        expect(await service.getRememberPassword(), isFalse);
+        expect(await service.getSavedPassword(), isNull);
+      },
+    );
+
     testWidgets('renders the login form', (tester) async {
       await pumpXboard(
         tester,

@@ -111,7 +111,7 @@ void _accountCases() {
 
     await tester.tap(find.text('Connection health'));
     await tester.pumpAndSettle();
-    expect(find.text('Waiting for the VPN'), findsOneWidget);
+    expect(find.text('Connect VPN first'), findsOneWidget);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(XBoardIosShell)),
     );
@@ -299,7 +299,23 @@ void _accountCases() {
         'Sign in and sync',
       );
       expect(tester.widget<material.FilledButton>(signIn).onPressed, isNull);
-      await tester.tap(find.byType(material.Checkbox));
+      final remember = find.byWidgetPredicate(
+        (widget) =>
+            widget is material.Checkbox &&
+            widget.semanticLabel == 'Remember Password',
+      );
+      expect(tester.widget<material.Checkbox>(remember).value, isFalse);
+      await tester.tap(find.text('Remember Password'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<material.Checkbox>(remember).value, isTrue);
+      expect(tester.widget<material.FilledButton>(signIn).onPressed, isNull);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is material.Checkbox &&
+              widget.semanticLabel == 'I have read the privacy information',
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.widget<material.FilledButton>(signIn).onPressed, isNotNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -402,7 +418,55 @@ void _accountCases() {
     expect(find.text('TO+WORLD'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('About ToWorld'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mobile notice matches the cards below it', (tester) async {
+    const profile = Profile(id: 12, autoUpdateDuration: Duration.zero);
+    await pumpXboard(
+      tester,
+      const IosHomeTab(),
+      size: const Size(390, 844),
+      overrides: [
+        ...xboardBaseOverrides(),
+        xboardUserProvider.overrideWith(() => FakeUserAuthNotifier(_member)),
+        subscriptionInfoProvider.overrideWithBuild((_, _) => _plan),
+        noticeProvider.overrideWith(
+          () => FakeNoticeNotifier(
+            NoticeState(
+              notices: [
+                DomainNotice(
+                  id: 1,
+                  title: 'Service notice',
+                  content: 'Maintenance is scheduled.',
+                  createdAt: DateTime(2026),
+                  updatedAt: DateTime(2026),
+                ),
+              ],
+            ),
+          ),
+        ),
+        iosManagedProfileProvider.overrideWith((_) => profile),
+        currentProfileProvider.overrideWithValue(profile),
+      ],
+    );
+    final noticeRect = tester.getRect(find.byType(NoticeBanner));
+    final routeRect = tester.getRect(
+      find.ancestor(
+        of: find.text('Route mode'),
+        matching: find.byType(prism.Card),
+      ),
+    );
+    expect(noticeRect.left, closeTo(routeRect.left, 0.01));
+    expect(noticeRect.right, closeTo(routeRect.right, 0.01));
+    expect(
+      find.descendant(
+        of: find.byType(NoticeBanner),
+        matching: find.byType(prism.Card),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

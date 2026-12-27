@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/core/api/errors.dart';
-import 'package:fl_clash/core/ios_tunnel_status.dart';
+import 'package:fl_clash/core/ios_lifecycle.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -49,5 +49,38 @@ void main() {
       isIosTunnelTransitionFailure(StateError('failed'), tunnelActive: false),
       isFalse,
     );
+  });
+
+  test(
+    'reapplies the profile after a connected tunnel starts the Core',
+    () async {
+      final calls = <String>[];
+      var connected = false;
+      await reconcileIosCoreConnected(
+        startCore: () async {
+          calls.add('start');
+          connected = true;
+        },
+        coreConnected: () => connected,
+        applyProfile: () async {
+          calls.add('apply');
+        },
+      );
+      expect(calls, ['start', 'apply']);
+    },
+  );
+
+  test('skips applying when the Core never connects', () async {
+    final calls = <String>[];
+    await reconcileIosCoreConnected(
+      startCore: () async {
+        calls.add('start');
+      },
+      coreConnected: () => false,
+      applyProfile: () async {
+        calls.add('apply');
+      },
+    );
+    expect(calls, ['start']);
   });
 }

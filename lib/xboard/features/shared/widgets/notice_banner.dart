@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/material.dart';
 import 'package:prism_ui/prism_ui.dart' show AppCorner, AppShape;
 import 'package:fl_clash/xboard/utils/xboard_notification.dart';
@@ -104,73 +105,53 @@ class _NoticeBannerState extends ConsumerState<NoticeBanner>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _startAutoScroll(notices);
     });
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      height: 40,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: ShapeDecoration(
-        color: isDark
-            ? Theme.of(context).colorScheme.surfaceContainerHighest
-            : Theme.of(context).colorScheme.surfaceContainerLow,
-        shape: AppShape.lg.copyWith(
-          side: BorderSide(
-            color: Theme.of(
-              context,
-            ).colorScheme.outline.withValues(alpha: 0.15),
-            width: 1,
-          ),
-        ),
-        shadows: [
-          BoxShadow(
-            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: GlyphIcon(
-              XBoardGlyphs.megaphone,
-              size: 18,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => _showNoticeDialog(),
-              child: ClipRect(
-                child: SlideTransition(
-                  position: _slideAnimation,
-                  child: Container(
-                    height: 40,
-                    alignment: Alignment.centerLeft,
-                    child: notices.isEmpty
-                        ? const SizedBox.shrink()
-                        : MarkdownBody(
-                            data: notices[_currentIndex % notices.length],
-                            styleSheet: MarkdownStyleSheet(
-                              p: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurface,
-                                    fontWeight: FontWeight.w500,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                              textAlign: WrapAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: prism.Card(
+        onPressed: _showNoticeDialog,
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: GlyphIcon(
+                  XBoardGlyphs.megaphone,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+              Expanded(
+                child: ClipRect(
+                  child: SlideTransition(
+                    position: _slideAnimation,
+                    child: Container(
+                      alignment: Alignment.centerLeft,
+                      child: notices.isEmpty
+                          ? const SizedBox.shrink()
+                          : MarkdownBody(
+                              data: notices[_currentIndex % notices.length],
+                              styleSheet: MarkdownStyleSheet(
+                                p: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurface,
+                                      fontWeight: FontWeight.w500,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                textAlign: WrapAlignment.start,
+                              ),
                             ),
-                          ),
+                    ),
                   ),
                 ),
               ),
-            ),
+              const SizedBox(width: 12),
+            ],
           ),
-          const SizedBox(width: 12), // 右侧间距
-        ],
+        ),
       ),
     );
   }

@@ -139,12 +139,15 @@ void _networkCases() {
   testWidgets('other platforms show the member shell from shared Core state', (
     tester,
   ) async {
+    final core = _Core();
+    when(() => core.api.watchRoute()).thenAnswer((_) => const Stream.empty());
     await pumpXboard(
       tester,
       const XBoardIosShell(),
       size: const Size(390, 844),
       overrides: [
         ...xboardBaseOverrides(iosTunnel: false),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
         xboardUserProvider.overrideWith(() => FakeUserAuthNotifier(_member)),
         subscriptionInfoProvider.overrideWithBuild((_, _) => _plan),
         iosManagedProfileProvider.overrideWith((_) => null),
@@ -177,10 +180,19 @@ void _networkCases() {
     await tester.tap(find.text('Connection health'));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(IosHealthTab)).width, 1280);
-    final checklist = find.text('Connection checklist');
+    final services = find.text(currentAppLocalizations.serviceStatus);
+    final tip = find.byTooltip('Connection checklist');
+    expect(find.text('Connection checklist'), findsNothing);
+    expect(find.text(currentAppLocalizations.requests), findsOneWidget);
+    expect(find.text(currentAppLocalizations.trafficUsage), findsOneWidget);
     final exit = find.text('Exit verification');
-    expect(tester.getTopLeft(exit).dx, greaterThan(640));
-    expect(tester.getTopLeft(checklist).dx, lessThan(640));
+    expect(tester.getTopLeft(exit).dx, lessThan(640));
+    expect(tester.getTopLeft(services).dx, greaterThan(640));
+    await tester.tap(tip);
+    await tester.pumpAndSettle();
+    expect(find.text('Connection checklist'), findsOneWidget);
+    expect(find.text('VPN tunnel'), findsNothing);
+    expect(find.text('Connection'), findsWidgets);
     container.read(serviceFaultsProvider.notifier).value = const [
       ServiceFault(
         service: FaultService.mixed,
@@ -194,14 +206,14 @@ void _networkCases() {
     container.read(serviceFaultsProvider.notifier).value = const [];
     await tester.pumpAndSettle();
     expect(find.textContaining('127.0.0.1:7890'), findsNothing);
+    await tester.tap(find.text(currentAppLocalizations.close));
+    await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     expect(
-      tester.getTopLeft(exit).dy,
-      greaterThan(tester.getTopLeft(checklist).dy),
+      tester.getTopLeft(services).dy,
+      greaterThan(tester.getTopLeft(exit).dy),
     );
-    expect(find.text('VPN tunnel'), findsNothing);
-    expect(find.text('Connection'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -284,6 +296,41 @@ void _networkCases() {
     await tester.tap(find.text('Rule mode'));
     await tester.pumpAndSettle();
     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 10));
+  });
+
+  testWidgets('home shows the connection title beside the shield icon', (
+    tester,
+  ) async {
+    const profile = Profile(id: 42, autoUpdateDuration: Duration.zero);
+    await pumpXboard(
+      tester,
+      const IosHomeTab(),
+      size: const Size(390, 844),
+      overrides: [
+        ...xboardBaseOverrides(),
+        xboardUserProvider.overrideWith(() => FakeUserAuthNotifier(_member)),
+        subscriptionInfoProvider.overrideWithBuild((_, _) => _plan),
+        noticeProvider.overrideWith(
+          () => FakeNoticeNotifier(const NoticeState()),
+        ),
+        iosManagedProfileProvider.overrideWith((_) => profile),
+        currentProfileProvider.overrideWithValue(profile),
+      ],
+    );
+    final icon = find.byWidgetPredicate(
+      (widget) =>
+          widget is GlyphIcon && widget.glyph == XBoardGlyphs.shieldCheck,
+    );
+    final title = find.text('Ready to connect');
+    expect(icon, findsOneWidget);
+    expect(title, findsOneWidget);
+    final iconRect = tester.getRect(icon);
+    final titleRect = tester.getRect(title);
+    expect(titleRect.left, greaterThan(iconRect.right));
+    expect((titleRect.center.dy - iconRect.center.dy).abs(), lessThan(4));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));
@@ -449,18 +496,10 @@ void _networkCases() {
       final app = AppLocalizations.of(
         tester.element(find.byType(XBoardIosShell)),
       );
-      for (final (choice, expected) in [
-        (app.dark, prism.ThemeMode.dark),
-        (app.light, prism.ThemeMode.light),
-        (app.auto, prism.ThemeMode.system),
-      ]) {
-        await tester.ensureVisible(find.text(app.themeMode));
-        await tester.tap(find.text(app.themeMode));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(choice).last);
-        await tester.pumpAndSettle();
-        expect(container.read(themeSettingProvider).themeMode, expected);
-      }
+      expect(find.text(app.themeMode), findsNothing);
+      expect(find.text(app.language), findsNothing);
+      expect(find.text(app.settings), findsOneWidget);
+      expect(find.text(app.about), findsOneWidget);
       final invite = find.text('Invite and earn');
       await tester.scrollUntilVisible(invite, -100);
       await Scrollable.ensureVisible(tester.element(invite), alignment: 0.4);

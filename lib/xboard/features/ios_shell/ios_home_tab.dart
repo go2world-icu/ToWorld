@@ -191,6 +191,9 @@ class _IosHomeTabState extends ConsumerState<IosHomeTab> {
   ) {
     final app = context.appLocalizations;
     final strings = context.iosMemberStrings;
+    final title = !connected && ready && !starting && !stopping && !_switching
+        ? strings.readyToConnect
+        : app.connection;
     return DecoratedBox(
       decoration: const ShapeDecoration(
         gradient: IosMemberColors.gradient,
@@ -217,7 +220,18 @@ class _IosHomeTabState extends ConsumerState<IosHomeTab> {
                     ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.title2
+                        .of(context, emphasized: true)
+                        .copyWith(color: const Color(0xfff4f9ff)),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 DecoratedBox(
                   decoration: ShapeDecoration(
                     color: connected
@@ -240,15 +254,6 @@ class _IosHomeTabState extends ConsumerState<IosHomeTab> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              !connected && ready && !starting && !stopping && !_switching
-                  ? strings.readyToConnect
-                  : app.connection,
-              style: AppTextStyle.title1
-                  .of(context, emphasized: true)
-                  .copyWith(color: const Color(0xfff4f9ff)),
-            ),
             if (statusHint != null) ...[
               const SizedBox(height: 6),
               Text(
@@ -259,10 +264,10 @@ class _IosHomeTabState extends ConsumerState<IosHomeTab> {
               ),
             ],
             if (connected) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               const _IosLiveTraffic(),
             ],
-            const SizedBox(height: 15),
+            const SizedBox(height: 12),
             FilledButton.icon(
               key: ValueKey(canToggle), // Reset any active press.
               style: ButtonStyle.from(

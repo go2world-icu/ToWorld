@@ -29,7 +29,7 @@ concurrency:
 jobs:
   publish:
     if: >-
-      github.repository == 'go2world-icu/FlClash' &&
+      github.repository == 'go2world-icu/ToWorld' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push' &&

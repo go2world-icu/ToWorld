@@ -2,7 +2,7 @@ script_template: inno_setup.iss
 app_id: 728B3532-C74B-4870-9068-BE70FE12A3E6
 app_name: ToWorld
 publisher: go2world-icu
-publisher_url: https://github.com/go2world-icu/FlClash
+publisher_url: https://github.com/go2world-icu/ToWorld
 display_name: ToWorld
 executable_name: ToWorld.exe
 output_base_file_name: ToWorld.exe

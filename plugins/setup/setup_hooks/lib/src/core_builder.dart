@@ -10,6 +10,7 @@ import 'error.dart';
 import 'logging.dart';
 import 'options.dart' as options;
 import 'target.dart';
+import 'util.dart';
 
 typedef CoreBuildFunction = Future<BuildReport> Function(BuildRequest request);
 
@@ -51,6 +52,7 @@ final class CoreBuilder implements Builder {
         );
         return;
       }
+      await _ensureCaBundle(input);
       final request = requestFor(input);
       if (request == null) return;
       initLogging(logFile: hookLogPath(request.rootDir));
@@ -114,6 +116,20 @@ final class CoreBuilder implements Builder {
       harnessDir: p.join(p.fromUri(input.packageRoot), 'setup_hooks'),
       target: target,
     );
+  }
+
+  Future<void> _ensureCaBundle(BuildInput input) async {
+    final root = repositoryRoot(input);
+    final tool = File(p.join(root, 'tool', 'ca_bundle.dart'));
+    if (!tool.existsSync()) return;
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+    final dart = flutterRoot == null || flutterRoot.isEmpty
+        ? 'dart'
+        : p.join(flutterRoot, 'bin', Platform.isWindows ? 'dart.bat' : 'dart');
+    await runCommandStream(File(dart).existsSync() ? dart : 'dart', [
+      tool.path,
+      'ensure',
+    ], workingDirectory: root);
   }
 
   String repositoryRoot(BuildInput input) {

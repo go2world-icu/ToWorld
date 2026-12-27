@@ -20,7 +20,7 @@ fi
 
 if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then
   step 'upstream panel isolation'
-  git diff --exit-code --stat MERGE_HEAD -- lib/pages lib/views lib/ui lib/widgets plugins/prism_ui
+  git diff --exit-code --stat MERGE_HEAD -- lib/pages lib/views lib/ui lib/widgets plugins/prism_ui arb lib/l10n l10n.yaml
 fi
 
 step 'submodules'
@@ -45,6 +45,12 @@ git diff --name-only -z --diff-filter=ACMRT HEAD -- '*.dart' | xargs -0 dart for
 step 'ToWorld icons'
 dart tool/generate_toworld_icons.dart
 
+if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then
+  step 'verify upstream translations after generation'
+  git diff --exit-code --stat MERGE_HEAD -- arb lib/l10n l10n.yaml
+  git ls-tree -r MERGE_HEAD -- arb lib/l10n l10n.yaml > test/lint/upstream_l10n.tree
+fi
+
 step 'ToWorld icon guard'
 flutter test \
   test/lint/toworld_icons_test.dart \
@@ -52,7 +58,7 @@ flutter test \
   test/android_tv_launcher_icon_test.dart
 
 step 'ToWorld brand guard'
-flutter test test/lint/toworld_brand_test.dart
+flutter test test/lint/toworld_brand_test.dart test/lint/upstream_l10n_test.dart
 
 step 'fork invariants'
 flutter test test/lint/fork_invariants_test.dart

@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/xboard/features/auth/pages/login_page.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
@@ -15,11 +13,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart';
 
-import 'ios_connection_activity.dart';
+import 'member_about.dart';
 import 'ios_health_tab.dart';
 import 'ios_home_tab.dart';
 import 'ios_invite_page.dart';
-import 'ios_member_privacy.dart';
 import 'ios_member_setting_controls.dart';
 import 'ios_member_settings.dart';
 import 'ios_member_strings.dart';
@@ -61,7 +58,6 @@ class _IosMemberTabsState extends ConsumerState<_IosMemberTabs> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(iosConnectionActivityProvider.notifier);
     final labels = [
       xboardL10n.xboardHome,
       context.iosMemberStrings.connectionHealth,
@@ -108,9 +104,7 @@ class _IosMemberTabsState extends ConsumerState<_IosMemberTabs> {
             constraints: memberPageConstraints,
             child: switch (_selected) {
               1 => const IosHealthTab(),
-              2 => _IosAccountTab(
-                onShowHealth: () => setState(() => _selected = 1),
-              ),
+              2 => const _IosAccountTab(),
               _ => const IosHomeTab(),
             },
           ),
@@ -143,9 +137,7 @@ class _IosMemberTabsState extends ConsumerState<_IosMemberTabs> {
 }
 
 class _IosAccountTab extends ConsumerWidget {
-  const _IosAccountTab({required this.onShowHealth});
-
-  final VoidCallback onShowHealth;
+  const _IosAccountTab();
 
   Future<void> _logout(BuildContext context, WidgetRef ref) async {
     final strings = context.iosMemberStrings;
@@ -181,21 +173,6 @@ class _IosAccountTab extends ConsumerWidget {
     }
   }
 
-  List<Widget> _configurationLinks(BuildContext context) => [
-    IosMemberSettingRow(
-      leading: const GlyphIcon(AppGlyphs.resources),
-      title: context.appLocalizations.profileResources,
-      onPressed: () =>
-          openIosMemberSettings(context, const MemberProfileResources()),
-    ),
-    IosMemberSettingRow(
-      leading: const GlyphIcon(AppGlyphs.wrench),
-      title: context.iosMemberStrings.advancedConfig,
-      onPressed: () =>
-          openIosMemberSettings(context, const IosMemberAdvancedSettings()),
-    ),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final email = ref.watch(xboardUserProvider.select((state) => state.email));
@@ -206,17 +183,7 @@ class _IosAccountTab extends ConsumerWidget {
       ),
     );
     final app = context.appLocalizations;
-    final themeMode = ref.watch(
-      themeSettingProvider.select((state) => state.themeMode),
-    );
     final strings = context.iosMemberStrings;
-    final packageInfo = globalState.packageInfo;
-    String themeLabel(ThemeMode mode) => switch (mode) {
-      ThemeMode.system => app.auto,
-      ThemeMode.light => app.light,
-      ThemeMode.dark => app.dark,
-    };
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
       children: [
@@ -263,40 +230,24 @@ class _IosAccountTab extends ConsumerWidget {
         const SizedBox(height: 12),
         generateGroup([
           IosMemberSettingRow(
-            leading: const GlyphIcon(AppGlyphs.sun),
-            title: app.themeMode,
-            value: themeLabel(themeMode),
-            onPressed: () async {
-              final mode = await pickIosMemberSetting(
-                context,
-                title: app.themeMode,
-                options: ThemeMode.values,
-                label: themeLabel,
-              );
-              if (!context.mounted || mode == null) return;
-              ref
-                  .read(themeSettingProvider.notifier)
-                  .update((state) => state.copyWith(themeMode: mode));
-            },
-          ),
-          const MemberLanguageRow(),
-          IosMemberSettingRow(
-            onPressed: () => showIosMemberPrivacy(context),
-            leading: const GlyphIcon(XBoardGlyphs.shieldCheck),
-            title: strings.privacy,
-          ),
-          IosMemberSettingRow(
-            onPressed: onShowHealth,
-            leading: const GlyphIcon(XBoardGlyphs.supportAgent),
-            title: strings.connectionDiagnosis,
-          ),
-          ..._configurationLinks(context),
-          DecorationListItem(
-            leading: const GlyphIcon(XBoardGlyphs.accountBox),
-            title: Text(strings.aboutToWorld),
-            subtitle: Text(
-              '${packageInfo.version} (${packageInfo.buildNumber})',
+            leading: const GlyphIcon(AppGlyphs.wrench),
+            title: strings.advancedConfig,
+            onPressed: () => openIosMemberSettings(
+              context,
+              const IosMemberAdvancedSettings(),
             ),
+          ),
+          IosMemberSettingRow(
+            leading: const GlyphIcon(AppGlyphs.settings),
+            title: app.settings,
+            onPressed: () =>
+                openIosMemberSettings(context, const MemberSettings()),
+          ),
+          IosMemberSettingRow(
+            leading: const GlyphIcon(AppGlyphs.info),
+            title: app.about,
+            onPressed: () =>
+                openIosMemberSettings(context, const MemberAboutPage()),
           ),
         ]),
         TextButton(

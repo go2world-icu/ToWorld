@@ -71,7 +71,16 @@ class _IosContainerState extends ConsumerState<IosManager>
     ref.read(iosTunnelStatusProvider.notifier).update(status);
     ref.read(runClockProvider.notifier).setRunning(status == 'connected');
     if (status == 'connected') {
-      unawaited(ref.read(coreActionProvider.notifier).startCore());
+      unawaited(
+        reconcileIosCoreConnected(
+          startCore: ref.read(coreActionProvider.notifier).startCore,
+          coreConnected: () =>
+              mounted && ref.read(coreStatusProvider) == CoreStatus.connected,
+          applyProfile: () => ref
+              .read(setupActionProvider.notifier)
+              .applyProfile(force: true, silence: true),
+        ),
+      );
     } else if (status == 'disconnected' || status == 'invalid') {
       if (coreLib case final lib?) unawaited(lib.detach());
       ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;

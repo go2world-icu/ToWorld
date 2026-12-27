@@ -81,11 +81,11 @@ jobs:
           yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
 
       - name: Verify changelog
-        if: github.repository != 'go2world-icu/FlClash' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+        if: github.repository != 'go2world-icu/ToWorld' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
         run: dart run tool/changelog.dart verify
 
       - name: Verify fork release notes
-        if: github.repository == 'go2world-icu/FlClash' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+        if: github.repository == 'go2world-icu/ToWorld' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
         run: |
           trap 'git restore --worktree changelog.json' EXIT
           version=$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)
@@ -411,7 +411,7 @@ jobs:
   version:
     name: Version
     # Releases publish where the release links point: the public repository.
-    if: &release github.repository == 'go2world-icu/FlClash' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: &release github.repository == 'go2world-icu/ToWorld' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
