@@ -349,14 +349,17 @@ void main() {
       );
     });
 
-    test('Concord iOS builds device and simulator slices', () {
+    test('Concord iOS builds only the device slice', () {
       final build = _read('concord/tools/ios/build.sh');
-      expect(build, contains('aarch64-apple-ios-sim'));
-      expect(build, contains('x86_64-apple-ios'));
+      expect(build, contains('target=aarch64-apple-ios'));
+      expect(build, isNot(contains('aarch64-apple-ios-sim')));
+      expect(build, isNot(contains('x86_64-apple-ios')));
+      expect(build, isNot(contains('ios-simulator')));
       expect(build, contains('xcodebuild -create-xcframework'));
       final toolchain = _read('concord/rust-toolchain.toml');
-      expect(toolchain, contains('"aarch64-apple-ios-sim"'));
-      expect(toolchain, contains('"x86_64-apple-ios"'));
+      expect(toolchain, contains('"aarch64-apple-ios"'));
+      expect(toolchain, isNot(contains('"aarch64-apple-ios-sim"')));
+      expect(toolchain, isNot(contains('"x86_64-apple-ios"')));
     });
 
     // Upstream split core calls onto their own channel in 2201c199 and named

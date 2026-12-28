@@ -1,7 +1,7 @@
 # Concord iOS
 
-The PacketTunnel starts Concord with the app's active profile in the shared App Group. The same
-build produces device and Simulator slices.
+Concord is ToWorld's production core on iOS. The PacketTunnel starts it with the app's active
+profile in the shared App Group. The build produces the arm64 device slice.
 
 ## Enable
 
@@ -11,8 +11,9 @@ build produces device and Simulator slices.
    `options`, `host`, and `vpnOptions` from `shared.json` and passes them to Concord.
 
 iOS uses the same Tailscale settings and runtime profile path as Android and desktop. The Tailscale
-node library (`libconcord_tsnet.a`) is built for every iOS slice and linked into `ConcordIOS`, so the
-PacketTunnel does not depend on `dlopen` or a separately staged dynamic library.
+node library (`libconcord_tsnet.a`) is built for the iOS device slice and linked into
+`ConcordIOS`, so the PacketTunnel does not depend on `dlopen` or a separately staged dynamic
+library.
 
 ## Runtime
 
@@ -112,7 +113,7 @@ It covers TCP and UDP round trips over the inherited device, DNS hijacking and a
 physical interface selection for outbound sockets, rejection of a cleared interface, DNS port and
 utun descriptor cleanup on shutdown, and re-initialization after shutdown.
 
-The XCFramework contains the arm64 device slice plus arm64 and x86_64 Simulator slices:
+The XCFramework contains the arm64 device slice:
 
 ```sh
 bash concord/tools/ios/build.sh
@@ -124,13 +125,8 @@ xcodebuild -project ios/Runner.xcodeproj -target PacketTunnel -configuration Deb
 ```
 
 `ios/RunnerTests/RunnerTests.swift` decodes the `VpnOptions` wire format and exercises the event
-buffer's long-poll wake-up, timeout, cancellation, and acknowledgement behavior on a Simulator
-destination:
-
-```sh
-xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner \
-  -destination 'platform=iOS Simulator,name=iPhone 16'
-```
+buffer's long-poll wake-up, timeout, cancellation, and acknowledgement behavior. It requires a
+separately built Simulator slice, which the default device-only iOS build does not produce.
 
 For an on-device pass, start the tunnel with the Runner scheme, open a fresh HTTPS endpoint, resolve
 a non-cached domain, and stop the tunnel in a Profile build

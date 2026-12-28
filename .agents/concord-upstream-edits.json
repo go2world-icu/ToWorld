@@ -26,7 +26,7 @@
       "maxChangedLines": 24
     },
     "rust-toolchain.toml": {
-      "reason": "Installs the three iOS Rust targets",
+      "reason": "Installs the iOS device Rust target",
       "maxChangedLines": 6
     },
     "vendor/PATCHES.md": {

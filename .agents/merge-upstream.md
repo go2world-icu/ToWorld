@@ -160,8 +160,8 @@ outermost to innermost:
 
 1. **Concord iOS build.** `ios/scripts/build_ios.sh` runs `bash concord/tools/ios/build.sh` before `flutter build ios`
    or `flutter build ipa`. `concord/` is a submodule; keep its iOS build script and the
-   `libclash/ios/ConcordIOS.xcframework` output it publishes, with arm64 device and arm64/x86_64 Simulator
-   slices. Both `Runner` and `PacketTunnel` link that xcframework, so it has to exist before Xcode reaches the
+   `libclash/ios/ConcordIOS.xcframework` output it publishes, with the arm64 device slice. Both `Runner` and
+   `PacketTunnel` link that xcframework, so it has to exist before Xcode reaches the
    link step. `ios/scripts/add_packet_tunnel_target.rb` is the
    reproducible target definition and follows the same paths.
 2. **PacketTunnel bridge.** `ios/PacketTunnel/PacketTunnel-Bridging-Header.h` imports
