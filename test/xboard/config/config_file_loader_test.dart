@@ -254,7 +254,7 @@ void main() {
   });
 
   test(
-    'an unreachable configured panel does not pass the domain check',
+    'an unreachable probe falls back to the first configured panel',
     () async {
       stubAsset(_document);
       final root = await Directory.systemTemp.createTemp('board_route_test');
@@ -285,28 +285,29 @@ void main() {
       final client = _HttpClient();
       registerFallbackValue(Uri.parse('https://panel.invalid'));
       when(
-        () => client.getUrl(any()),
+        () => client.headUrl(any()),
       ).thenThrow(const SocketException('offline'));
 
       final status = await HttpOverrides.runWithHttpOverrides(
         DomainStatusService().checkDomainStatus,
         _ConfigHttpOverrides(client),
       );
-      expect(status['success'], isFalse);
-      expect(status['domain'], isNull);
-      expect(XBoardConfig.lastRacingResult, isNull);
+      expect(status['success'], isTrue);
+      expect(status['domain'], 'https://panel.invalid');
+      expect(status['availableDomains'], ['https://panel.invalid']);
+      expect(XBoardConfig.lastRacingResult?.domain, 'https://panel.invalid');
+      expect(XBoardConfig.lastRacingResult?.responseTime, 0);
       verify(
-        () => client.getUrl(
-          Uri.parse('https://panel.invalid/api/v1/guest/comm/config'),
-        ),
+        () => client.headUrl(Uri.parse('https://panel.invalid/')),
       ).called(1);
+      verifyNever(() => client.getUrl(any()));
 
       final recovery = await HttpOverrides.runWithHttpOverrides(
         () => XBoardConfig.recoverPanelRoute('https://panel.invalid/', null),
         _ConfigHttpOverrides(client),
       );
       expect(recovery, isNull);
-      verifyNever(() => client.getUrl(any()));
+      verifyNever(() => client.headUrl(any()));
     },
   );
 
@@ -345,7 +346,7 @@ void main() {
       final headers = _HttpHeaders();
       registerFallbackValue(Uri.parse('https://config.invalid'));
       registerFallbackValue((List<int> _) {});
-      when(() => client.getUrl(any())).thenAnswer((_) async => request);
+      when(() => client.headUrl(any())).thenAnswer((_) async => request);
       when(() => client.openUrl('GET', any())).thenAnswer((_) async => request);
       when(() => request.headers).thenReturn(headers);
       when(() => request.close()).thenAnswer((_) async => response);
@@ -377,9 +378,7 @@ void main() {
         final oldProbeStarted = Completer<void>();
         final oldProbe = Completer<HttpClientRequest>();
         when(
-          () => client.getUrl(
-            Uri.parse('https://cached.invalid/api/v1/guest/comm/config'),
-          ),
+          () => client.headUrl(Uri.parse('https://cached.invalid/')),
         ).thenAnswer((_) {
           oldProbeStarted.complete();
           return oldProbe.future;

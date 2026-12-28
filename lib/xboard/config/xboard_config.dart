@@ -288,7 +288,7 @@ class XBoardConfig {
     if (generation == _configGeneration) await update();
   });
 
-  /// 返回通过探测的 HTTPS 面板地址，全部失败时返回 null。
+  /// 返回通过探测的 HTTPS 面板地址；首次选择全部失败时回退到首个配置域名。
   static Future<String?> getFastestPanelUrl() async {
     final generation = _configGeneration;
     final result =
@@ -327,13 +327,14 @@ class XBoardConfig {
       }
     }
 
-    return _raceSelectFastest(generation);
+    return _raceSelectFastest(generation, allowFallback: true);
   }
 
   /// 执行完整竞速并持久化结果。
   static Future<DomainRacingResult?> _raceSelectFastest(
     int generation, {
     (String, String?)? excludedRoute,
+    bool allowFallback = false,
   }) async {
     if (generation != _configGeneration) return null;
     final panelUrls = allPanelUrls;
@@ -342,21 +343,44 @@ class XBoardConfig {
     // 获取所有代理
     final proxyUrls = allProxyUrls;
 
-    final result = await DomainRacingService.raceSelectFastestDomain(
+    final raced = await DomainRacingService.raceSelectFastestDomain(
       panelUrls,
       forceHttpsResult: true,
       proxyUrls: proxyUrls,
       excludedRoute: excludedRoute,
     );
     if (generation != _configGeneration) return null;
+    var result = raced;
+    if (result == null && allowFallback) {
+      result = _fallbackPanelRoute(panelUrls.first);
+      if (result != null) {
+        XBoardLogger.warning(
+          '[XBoardConfig] 面板探测全部失败，回退到首个配置域名: ${result.domain}',
+        );
+      }
+    }
     _lastRacingResult = result;
-    if (result != null) {
+    if (raced != null) {
       await _updateRouteCache(
         generation,
-        () => RacingResultCache.save(result, proxyUrls: proxyUrls),
+        () => RacingResultCache.save(raced, proxyUrls: proxyUrls),
       );
     }
     return generation == _configGeneration ? result : null;
+  }
+
+  static DomainRacingResult? _fallbackPanelRoute(String value) {
+    try {
+      final uri = Uri.parse(value.contains('://') ? value : 'https://$value');
+      if (uri.host.isEmpty) return null;
+      return DomainRacingResult(
+        domain: uri.replace(scheme: 'https').origin,
+        useProxy: false,
+        responseTime: 0,
+      );
+    } on FormatException {
+      return null;
+    }
   }
 
   static Future<DomainRacingResult?> _trackRace(

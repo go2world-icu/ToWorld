@@ -11,23 +11,17 @@ class DomainRacingService {
 
   static Future<DomainRacingResult?> raceSelectFastestDomain(
     List<String> domains, {
-    String testPath = '',
+    String testPath = '/',
     bool forceHttpsResult = false,
     List<String>? proxyUrls,
     (String, String?)? excludedRoute,
   }) async {
     if (domains.isEmpty) return null;
-    final excludedOrigin = excludedRoute == null
-        ? null
-        : _origin(excludedRoute.$1);
-    final routes = <(String, String?)>[
-      for (final domain in domains)
-        for (final proxy in <String?>[null, ...?proxyUrls])
-          if (excludedRoute == null ||
-              proxy != excludedRoute.$2 ||
-              _origin(domain) != excludedOrigin)
-            (domain, proxy),
-    ];
+    final routes = _raceRoutes(
+      domains,
+      proxyUrls: proxyUrls,
+      excludedRoute: excludedRoute,
+    );
     if (routes.isEmpty) return null;
     final tokens = List.generate(routes.length, (_) => CancelToken());
     final winner = Completer<DomainRacingResult?>();
@@ -80,6 +74,28 @@ class DomainRacingService {
     }
   }
 
+  static List<(String, String?)> _raceRoutes(
+    List<String> domains, {
+    List<String>? proxyUrls,
+    (String, String?)? excludedRoute,
+  }) {
+    final excludedOrigin = excludedRoute == null
+        ? null
+        : _origin(excludedRoute.$1);
+    bool allowed(String domain, String? proxy) =>
+        excludedRoute == null ||
+        proxy != excludedRoute.$2 ||
+        _origin(domain) != excludedOrigin;
+
+    return <(String, String?)>[
+      for (final domain in domains)
+        if (allowed(domain, null)) (domain, null),
+      for (final proxy in proxyUrls ?? const <String>[])
+        for (final domain in domains)
+          if (allowed(domain, proxy)) (domain, proxy),
+    ];
+  }
+
   static Future<bool> probeDomain(
     String domain, {
     String? proxyUrl,
@@ -130,7 +146,7 @@ class DomainRacingService {
       final endpoint = _endpoint(domain);
       host = endpoint.host;
       final path = testPath.isEmpty
-          ? '/api/v1/guest/comm/config'
+          ? '/'
           : (testPath.startsWith('/') ? testPath : '/$testPath');
       final uri = endpoint.replace(path: path, query: null, fragment: null);
       client = await XBoardTransport.create(uri, proxyUrl: proxyUrl);
@@ -138,7 +154,7 @@ class DomainRacingService {
       client.connectionTimeout = timeout;
       if (token.isCancelled) throw const HttpException('Cancelled');
       stage = proxyUrl == null ? 'connect' : 'SOCKS/TLS connect';
-      final request = await client.getUrl(uri).timeout(timeout);
+      final request = await client.headUrl(uri).timeout(timeout);
       request.followRedirects = false;
       request.headers.set(
         HttpHeaders.userAgentHeader,
@@ -152,19 +168,10 @@ class DomainRacingService {
       stage = 'response headers';
       final response = await request.close().timeout(timeout);
       if (token.isCancelled) throw const HttpException('Cancelled');
-      if (response.statusCode != HttpStatus.ok) {
+      // API-only panels can answer 404 at the root; 5xx means the host is not usable.
+      if (response.statusCode >= HttpStatus.internalServerError) {
         throw HttpException('HTTP ${response.statusCode}');
       }
-      stage = 'response body';
-      var size = 0;
-      await response
-          .forEach((chunk) {
-            size += chunk.length;
-            if (token.isCancelled || size > 64 * 1024) {
-              throw const HttpException('Invalid health response');
-            }
-          })
-          .timeout(timeout);
       return DomainTestResult.success(
         domain,
         watch.elapsedMilliseconds,
