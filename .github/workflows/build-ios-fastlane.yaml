@@ -26,7 +26,7 @@ concurrency:
 jobs:
   build-ios:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       IOS_UPDATE_URL: ${{ vars.IOS_UPDATE_URL }}
     outputs:
@@ -221,7 +221,7 @@ jobs:
           PLIST
 
           WATCHDOG_INTERVAL=20
-          ATTEMPT_BUDGET=1200
+          ATTEMPT_BUDGET=3000
 
           build_processes() {
             ps -axo pid=,ppid=,comm= | awk -v root="$BUILD_PID" '
